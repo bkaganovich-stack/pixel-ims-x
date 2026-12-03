@@ -6,8 +6,11 @@ import android.os.Build
 import android.os.Build.VERSION_CODES
 import android.os.Bundle
 import android.os.Handler
+import android.os.IBinder
 import android.os.IInterface
 import android.os.Looper
+import android.os.RemoteException
+import android.os.TelephonyServiceManager
 import android.telephony.CarrierConfigManager
 import android.telephony.ServiceState
 import android.telephony.SubscriptionInfo
@@ -27,8 +30,24 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.Future
 
+/**
+ * Process-wide cache of the telephony Binder interfaces.
+ *
+ * Entries are dropped when their Binder dies (the phone process restarted, e.g. after
+ * "Reset mobile network settings"), so the next call looks the service up again instead of
+ * talking to a dead proxy until our process is killed. Every looked-up Binder is linked to
+ * [onTelephonyDied]: without a death link the kernel never tells us, and isBinderAlive stays
+ * true, since our process does not transact on the Binder itself (Shizuku does).
+ * [ShizukuBinderWrapper.isBinderAlive] and linkToDeath act on the wrapped telephony Binder.
+ */
 object InterfaceCache {
-    val cache = HashMap<String, IInterface>()
+    val cache = LiveInterfaceCache<IInterface> { it.asBinder().isBinderAlive }
+
+    val onTelephonyDied =
+        IBinder.DeathRecipient {
+            Log.w("PixelIMS:InterfaceCache", "Telephony Binder died, dropping cached interfaces")
+            cache.clear()
+        }
 }
 
 /** Package name Shizuku calls are attributed to: they run as the shell uid. */
@@ -55,58 +74,51 @@ open class Moder {
     @Suppress("ktlint:standard:property-naming")
     val KEY_IMS_USER_AGENT = "ims.ims_user_agent_string"
 
-    protected inline fun <reified T : IInterface> loadCachedInterface(interfaceLoader: () -> T): T {
-        InterfaceCache.cache[T::class.java.name]?.let {
-            return it as T
-        } ?: run {
-            val i = interfaceLoader()
-            InterfaceCache.cache[T::class.java.name] = i
-            return i
+    protected inline fun <reified T : IInterface> loadCachedInterface(noinline interfaceLoader: () -> T): T =
+        InterfaceCache.cache.getOrLoad(T::class.java.name, interfaceLoader) as T
+
+    /**
+     * Looks up a telephony service, links it to [InterfaceCache.onTelephonyDied] and wraps it
+     * for Shizuku. Throws IllegalStateException, which callers already handle, while the phone
+     * process is (re)starting and the service is not registered yet or already gone.
+     */
+    private fun telephonyService(
+        name: String,
+        lookup: (TelephonyServiceManager) -> IBinder?,
+    ): ShizukuBinderWrapper {
+        val binder =
+            lookup(TelephonyFrameworkInitializer.getTelephonyServiceManager())
+                ?: throw IllegalStateException("Telephony service $name is not available")
+        try {
+            binder.linkToDeath(InterfaceCache.onTelephonyDied, 0)
+        } catch (e: RemoteException) {
+            throw IllegalStateException("Telephony service $name died during lookup", e)
         }
+        return ShizukuBinderWrapper(binder)
     }
 
     protected val carrierConfigLoader: ICarrierConfigLoader
         get() =
             ICarrierConfigLoader.Stub.asInterface(
-                ShizukuBinderWrapper(
-                    TelephonyFrameworkInitializer
-                        .getTelephonyServiceManager()
-                        .carrierConfigServiceRegisterer
-                        .get()!!,
-                ),
+                telephonyService("carrierConfigLoader") { it.carrierConfigServiceRegisterer.get() },
             )
 
     protected val telephony: ITelephony
         get() =
             ITelephony.Stub.asInterface(
-                ShizukuBinderWrapper(
-                    TelephonyFrameworkInitializer
-                        .getTelephonyServiceManager()
-                        .telephonyServiceRegisterer
-                        .get()!!,
-                ),
+                telephonyService("telephony") { it.telephonyServiceRegisterer.get() },
             )
 
     protected val phoneSubInfo: IPhoneSubInfo
         get() =
             IPhoneSubInfo.Stub.asInterface(
-                ShizukuBinderWrapper(
-                    TelephonyFrameworkInitializer
-                        .getTelephonyServiceManager()
-                        .phoneSubServiceRegisterer
-                        .get()!!,
-                ),
+                telephonyService("phoneSubInfo") { it.phoneSubServiceRegisterer.get() },
             )
 
     protected val sub: ISub
         get() =
             ISub.Stub.asInterface(
-                ShizukuBinderWrapper(
-                    TelephonyFrameworkInitializer
-                        .getTelephonyServiceManager()
-                        .subscriptionServiceRegisterer
-                        .get()!!,
-                ),
+                telephonyService("sub") { it.subscriptionServiceRegisterer.get() },
             )
 }
 

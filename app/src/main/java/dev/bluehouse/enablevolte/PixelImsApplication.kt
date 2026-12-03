@@ -43,6 +43,8 @@ class PixelImsApplication : Application() {
 
         try {
             Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
+            // Cached telephony interfaces are wrapped for the Shizuku that just died; start over.
+            Shizuku.addBinderDeadListener { InterfaceCache.cache.clear() }
         } catch (e: Throwable) {
             Log.w(APP_TAG, "Could not register Shizuku listener", e)
         }

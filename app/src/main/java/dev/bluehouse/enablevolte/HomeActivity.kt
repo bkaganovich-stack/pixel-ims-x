@@ -164,6 +164,15 @@ fun PixelIMSApp() {
     OnLifecycleEvent { _, event ->
         if (event == Lifecycle.Event.ON_CREATE) {
             loadApplication()
+        } else if (event == Lifecycle.Event.ON_RESUME && shizukuGranted) {
+            // SIMs may have changed while we were in the background ("Reset mobile network
+            // settings" restarts the phone process); refresh the tabs.
+            try {
+                subscriptions = carrierModer.subscriptions
+                subscriptionsLoaded = true
+            } catch (e: IllegalStateException) {
+                Log.w(dev.bluehouse.enablevolte.pages.TAG, "Could not reload subscriptions", e)
+            }
         }
     }
     val currentRoute = currentBackStackEntry?.destination?.route
