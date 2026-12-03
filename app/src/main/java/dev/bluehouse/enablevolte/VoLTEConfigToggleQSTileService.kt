@@ -1,18 +1,21 @@
 package dev.bluehouse.enablevolte
 
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.telephony.CarrierConfigManager
+import androidx.annotation.DrawableRes
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.IllegalStateException
 
-class SIM1VoLTEConfigToggleQSTileService : VoLTEConfigToggleQSTileService(0)
+class SIM1VoLTEConfigToggleQSTileService : VoLTEConfigToggleQSTileService(0, R.drawable.ic_qs_volte_sim1)
 
-class SIM2VoLTEConfigToggleQSTileService : VoLTEConfigToggleQSTileService(1)
+class SIM2VoLTEConfigToggleQSTileService : VoLTEConfigToggleQSTileService(1, R.drawable.ic_qs_volte_sim2)
 
 open class VoLTEConfigToggleQSTileService(
     private val simSlotIndex: Int,
+    @DrawableRes private val iconRes: Int,
 ) : TileService() {
     @Suppress("ktlint:standard:property-naming")
     private val TAG = "SIM${simSlotIndex}VoLTEConfigToggleQSTileService"
@@ -61,23 +64,33 @@ open class VoLTEConfigToggleQSTileService(
 
     override fun onStartListening() {
         super.onStartListening()
-        qsTile.state =
-            when (this.volteEnabled) {
+        this.render(this.volteEnabled)
+    }
+
+    private fun render(volteEnabled: Boolean?) {
+        val tile = qsTile ?: return
+        tile.icon = Icon.createWithResource(this, iconRes)
+        tile.state =
+            when (volteEnabled) {
                 true -> Tile.STATE_ACTIVE
                 false -> Tile.STATE_INACTIVE
                 null -> Tile.STATE_UNAVAILABLE
             }
+        val status =
+            getString(
+                when (volteEnabled) {
+                    true -> R.string.enabled
+                    false -> R.string.disabled
+                    null -> R.string.unknown
+                },
+            )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            qsTile.subtitle =
-                getString(
-                    when (this.volteEnabled) {
-                        true -> R.string.enabled
-                        false -> R.string.disabled
-                        null -> R.string.unknown
-                    },
-                )
+            tile.subtitle = status
         }
-        qsTile.updateTile()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            tile.stateDescription = status
+        }
+        tile.updateTile()
     }
 
     private fun toggleVoLTEStatus() {
@@ -85,11 +98,7 @@ open class VoLTEConfigToggleQSTileService(
         val volteEnabled = this.volteEnabled ?: return
         moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, !volteEnabled)
         moder.restartIMSRegistration()
-        qsTile.state = if (volteEnabled) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            qsTile.subtitle = getString(if (volteEnabled) R.string.disabled else R.string.enabled)
-        }
-        qsTile.updateTile()
+        this.render(!volteEnabled)
     }
 
     // Called when the user taps on your tile in an active or inactive state.

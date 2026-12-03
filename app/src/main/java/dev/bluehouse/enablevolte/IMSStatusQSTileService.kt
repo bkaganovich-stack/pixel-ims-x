@@ -1,16 +1,20 @@
 package dev.bluehouse.enablevolte
 
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import androidx.annotation.DrawableRes
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.IllegalStateException
 
-class SIM1IMSStatusQSTileService : IMSStatusQSTileService(0)
+class SIM1IMSStatusQSTileService : IMSStatusQSTileService(0, R.drawable.ic_qs_ims_sim1)
 
-class SIM2IMSStatusQSTileService : IMSStatusQSTileService(1)
+class SIM2IMSStatusQSTileService : IMSStatusQSTileService(1, R.drawable.ic_qs_ims_sim2)
 
 open class IMSStatusQSTileService(
     private val simSlotIndex: Int,
+    @DrawableRes private val iconRes: Int,
 ) : TileService() {
     init {
         HiddenApiBypass.addHiddenApiExemptions("L")
@@ -54,14 +58,16 @@ open class IMSStatusQSTileService(
     }
 
     private fun refreshStatus() {
+        val tile = qsTile ?: return
         val imsActivated = this.imsActivated
-        qsTile.state =
+        tile.icon = Icon.createWithResource(this, iconRes)
+        tile.state =
             when (imsActivated) {
                 true -> Tile.STATE_ACTIVE
                 false -> Tile.STATE_INACTIVE
                 null -> Tile.STATE_UNAVAILABLE
             }
-        qsTile.subtitle =
+        val status =
             getString(
                 when (imsActivated) {
                     true -> R.string.registered
@@ -69,7 +75,14 @@ open class IMSStatusQSTileService(
                     null -> R.string.unknown
                 },
             )
-        qsTile.updateTile()
+        // Tile.subtitle is API 29+ and the app's minSdk is 28.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = status
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            tile.stateDescription = status
+        }
+        tile.updateTile()
     }
 
     override fun onStartListening() {

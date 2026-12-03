@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick Settings tile icon: IMS registration status, SIM 1. Monochrome, tinted by SystemUI. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9.47,4.53A3.5,3.5 0,0 1,9.47 9.47M4.53,4.53A3.5,3.5 0,0 0,4.53 9.47M11.6,2.4A6.5,6.5 0,0 1,11.6 11.6M2.4,2.4A6.5,6.5 0,0 0,2.4 11.6" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7,9.2L4.2,22M7,9.2L9.8,22M5.1,18H8.9" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M7,7m-1.8,0a1.8,1.8 0,1 1,3.6 0a1.8,1.8 0,1 1,-3.6 0z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M16.4,12.6L19.4,10.4V22.4M16.6,22.4H22" />
+</vector>

@@ -85,7 +85,7 @@
             android:name=".SIM1VoLTEConfigToggleQSTileService"
             android:exported="true"
             android:label="@string/qs_toggle_tile_title_sim_1"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_qs_volte_sim1"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -97,7 +97,7 @@
             android:name=".SIM2VoLTEConfigToggleQSTileService"
             android:exported="true"
             android:label="@string/qs_toggle_tile_title_sim_2"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_qs_volte_sim2"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -109,7 +109,7 @@
             android:name=".SIM1IMSStatusQSTileService"
             android:exported="true"
             android:label="@string/qs_status_tile_title_sim_1"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_qs_ims_sim1"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -119,7 +119,7 @@
             android:name=".SIM2IMSStatusQSTileService"
             android:exported="true"
             android:label="@string/qs_status_tile_title_sim_2"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_qs_ims_sim2"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
