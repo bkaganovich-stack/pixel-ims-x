@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,6 +18,13 @@ private const val NI_USSD_OVER_IMS = "imsss.network_initiated_ussd_over_ims_supp
 private const val USSD_OVER_CS_PREFERRED = 0
 private const val USSD_OVER_IMS_PREFERRED = 1
 private const val USSD_OVER_IMS_ONLY = 3
+
+private const val SMS_OVER_IMS = "imssms.sms_over_ims_supported_bool"
+private const val SMS_CSFB_RETRY = "imssms.sms_csfb_retry_on_failure_bool"
+private const val SMS_RATS = "imssms.sms_over_ims_supported_rats_int_array"
+private const val EUTRAN = 3
+private const val IWLAN = 5
+private const val NGRAN = 6
 
 fun baseSettings() =
     SubscriptionSettings(
@@ -113,6 +121,42 @@ class ImsExtrasConfigTest {
             assertFalse(USSD_METHOD in extras)
             assertFalse(NI_USSD_OVER_IMS in extras)
         }
+    }
+
+    // ── Item 3: SMS over IMS ─────────────────────────────────────────────────
+
+    @Test
+    fun smsNullWritesNothing() {
+        val extras = buildImsExtras(baseSettings().copy(smsOverIms = null, voWiFiEnabled = true), SDK_S)
+        assertTrue(extras.keys.none { it.startsWith("imssms.") })
+    }
+
+    @Test
+    fun smsTrueWithoutVoWifiIsLteAndNr() {
+        val extras = buildImsExtras(baseSettings().copy(smsOverIms = true), SDK_S)
+        assertEquals(true, extras[SMS_OVER_IMS])
+        assertEquals(true, extras[SMS_CSFB_RETRY])
+        assertArrayEquals(intArrayOf(EUTRAN, NGRAN), extras[SMS_RATS] as IntArray)
+    }
+
+    @Test
+    fun smsTrueWithVoWifiAddsIwlan() {
+        val extras = buildImsExtras(baseSettings().copy(smsOverIms = true, voWiFiEnabled = true), SDK_S)
+        assertArrayEquals(intArrayOf(EUTRAN, NGRAN, IWLAN), extras[SMS_RATS] as IntArray)
+    }
+
+    @Test
+    fun smsFalseOnlyTurnsSmsOverImsOff() {
+        val extras = buildImsExtras(baseSettings().copy(smsOverIms = false, voWiFiEnabled = true), SDK_S)
+        assertEquals(false, extras[SMS_OVER_IMS])
+        assertFalse(SMS_CSFB_RETRY in extras)
+        assertFalse(SMS_RATS in extras)
+    }
+
+    @Test
+    fun smsNotWrittenBeforeAndroid12() {
+        val extras = buildImsExtras(baseSettings().copy(smsOverIms = true), SDK_R)
+        assertTrue(extras.keys.none { it.startsWith("imssms.") })
     }
 
     // ── Matching against the live config ─────────────────────────────────────

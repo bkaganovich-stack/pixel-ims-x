@@ -1,6 +1,7 @@
 package dev.bluehouse.enablevolte
 
 import android.os.Bundle
+import android.telephony.AccessNetworkConstants
 import android.telephony.CarrierConfigManager
 import android.telephony.ims.ImsMmTelManager
 
@@ -40,6 +41,30 @@ fun buildImsExtras(
                 extras[CarrierConfigManager.ImsSs.KEY_NETWORK_INITIATED_USSD_OVER_IMS_SUPPORTED_BOOL] = true
             }
             false -> extras[CarrierConfigManager.KEY_CARRIER_USSD_METHOD_INT] = CarrierConfigManager.USSD_OVER_CS_PREFERRED
+            null -> Unit
+        }
+    }
+
+    // Item 3: SMS over IMS, retried over CS on failure. Same null rule as USSD.
+    // pixel-ims-apn-tuner also writes carrier_supports_ims_sms_bool; CarrierConfigManager
+    // has no such key (checked against compileSdk 36), so it is not written.
+    if (sdk >= SDK_S) {
+        when (settings.smsOverIms) {
+            true -> {
+                extras[CarrierConfigManager.ImsSms.KEY_SMS_OVER_IMS_SUPPORTED_BOOL] = true
+                extras[CarrierConfigManager.ImsSms.KEY_SMS_CSFB_RETRY_ON_FAILURE_BOOL] = true
+                extras[CarrierConfigManager.ImsSms.KEY_SMS_OVER_IMS_SUPPORTED_RATS_INT_ARRAY] =
+                    if (settings.voWiFiEnabled) {
+                        intArrayOf(
+                            AccessNetworkConstants.AccessNetworkType.EUTRAN,
+                            AccessNetworkConstants.AccessNetworkType.NGRAN,
+                            AccessNetworkConstants.AccessNetworkType.IWLAN,
+                        )
+                    } else {
+                        intArrayOf(AccessNetworkConstants.AccessNetworkType.EUTRAN, AccessNetworkConstants.AccessNetworkType.NGRAN)
+                    }
+            }
+            false -> extras[CarrierConfigManager.ImsSms.KEY_SMS_OVER_IMS_SUPPORTED_BOOL] = false
             null -> Unit
         }
     }

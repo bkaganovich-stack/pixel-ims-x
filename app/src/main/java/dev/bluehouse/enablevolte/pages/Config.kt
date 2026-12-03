@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import dev.bluehouse.enablevolte.CarrierModer
+import dev.bluehouse.enablevolte.ImsStack
+import dev.bluehouse.enablevolte.ImsStackDetector
 import dev.bluehouse.enablevolte.R
 import dev.bluehouse.enablevolte.SettingsRepository
 import dev.bluehouse.enablevolte.ShizukuStatus
@@ -95,6 +97,9 @@ fun Config(
     // Null: not managed by us. The switch then shows what the live config says.
     var ussdOverIms by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var liveUssdOverIms by rememberSaveable { mutableStateOf(false) }
+    var smsOverIms by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var liveSmsOverIms by rememberSaveable { mutableStateOf(false) }
+    val isShannon = remember { ImsStackDetector.get(context) == ImsStack.SHANNON }
     var loading by rememberSaveable { mutableStateOf(true) }
     var simSlotIndex by rememberSaveable { mutableIntStateOf(-1) }
     val scope = rememberCoroutineScope()
@@ -127,6 +132,7 @@ fun Config(
                 userAgent = configuredUserAgent ?: "",
                 preferWifiCallingByDefault = preferWifiCallingByDefault,
                 ussdOverIms = ussdOverIms,
+                smsOverIms = smsOverIms,
             )
 
     fun saveCurrentSettings() {
@@ -142,6 +148,14 @@ fun Config(
         val saved = if (simSlotIndex >= 0) repo.loadSlotSettings(simSlotIndex) else null
         preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true
         ussdOverIms = saved?.ussdOverIms
+        smsOverIms = saved?.smsOverIms
+        liveSmsOverIms =
+            VERSION.SDK_INT >= VERSION_CODES.S &&
+            try {
+                moder.isSmsOverImsConfigured
+            } catch (e: Exception) {
+                false
+            }
         liveUssdOverIms =
             VERSION.SDK_INT >= VERSION_CODES.S &&
             try {
@@ -458,6 +472,26 @@ fun Config(
                     moder.applyImsExtras(currentSettings())
                 }
             }
+            BooleanPropertyView(
+                label = stringResource(R.string.sms_over_ims),
+                toggled = smsOverIms ?: liveSmsOverIms,
+                minSdk = VERSION_CODES.S,
+            ) {
+                if (VERSION.SDK_INT >= VERSION_CODES.S) {
+                    smsOverIms = !(smsOverIms ?: liveSmsOverIms)
+                    saveCurrentSettings()
+                    moder.applyImsExtras(currentSettings())
+                }
+            }
+            if (isShannon && VERSION.SDK_INT >= VERSION_CODES.S) {
+                // Shannon IMS reads the AOSP imssms.* keys only in a separate mode; not
+                // confirmed on a device yet.
+                Text(
+                    text = stringResource(R.string.may_have_no_effect_on_device),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            }
             BooleanPropertyView(label = stringResource(R.string.allow_adding_apns), toggled = allowAddingAPNs) {
                 allowAddingAPNs =
                     if (allowAddingAPNs) {
@@ -709,7 +743,7 @@ fun Config(
                         // Back to "not managed", or auto-apply would write these keys again.
                         if (simSlotIndex >= 0) {
                             repo.loadSlotSettings(simSlotIndex)?.let {
-                                repo.saveSlotSettings(simSlotIndex, it.copy(ussdOverIms = null))
+                                repo.saveSlotSettings(simSlotIndex, it.copy(ussdOverIms = null, smsOverIms = null))
                             }
                         }
                         // Wait for all three: re-reading earlier would show the old values.

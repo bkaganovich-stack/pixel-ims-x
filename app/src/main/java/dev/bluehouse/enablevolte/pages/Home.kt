@@ -192,6 +192,7 @@ fun Home(navController: NavController) {
                         userAgent = try { moder.userAgentConfig } catch (e: Exception) { "" } ?: "",
                         preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true,
                         ussdOverIms = saved?.ussdOverIms,
+                        smsOverIms = saved?.smsOverIms,
                     ),
                 )
                 Log.d(TAG, "Saved settings for slot $slot (subId=${subscription.subscriptionId})")

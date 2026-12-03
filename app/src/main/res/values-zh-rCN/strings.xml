@@ -163,4 +163,6 @@
     <string name="prefer_wifi_calling_by_default">默认首选 WLAN 通话</string>
     <string name="prefer_wifi_calling_by_default_hint">启用 VoWiFi 时，将 WLAN 通话的默认模式设为“首选 WLAN”。在 SIM 卡设置中手动选择的模式保持不变。关闭此项需在“重置所有设置”或重启后生效。</string>
     <string name="ussd_over_ims">通过 IMS 发送 USSD（4G / WLAN，可回退到 3G）</string>
+    <string name="sms_over_ims">通过 IMS 发送短信（失败时经 CS 重试）</string>
+    <string name="may_have_no_effect_on_device">在此设备上可能不起作用。</string>
 </resources>

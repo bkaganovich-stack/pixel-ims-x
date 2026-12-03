@@ -961,6 +961,11 @@ class SubscriptionModer(
         @RequiresApi(VERSION_CODES.S)
         get() = this.getIntValue(CarrierConfigManager.KEY_CARRIER_USSD_METHOD_INT) == CarrierConfigManager.USSD_OVER_IMS_PREFERRED
 
+    /** Whether the live config allows SMS over IMS. */
+    val isSmsOverImsConfigured: Boolean
+        @RequiresApi(VERSION_CODES.S)
+        get() = this.getBooleanValue(CarrierConfigManager.ImsSms.KEY_SMS_OVER_IMS_SUPPORTED_BOOL)
+
     val userAgentConfig: String
         get() = this.getStringValue(KEY_IMS_USER_AGENT) ?: ""
 

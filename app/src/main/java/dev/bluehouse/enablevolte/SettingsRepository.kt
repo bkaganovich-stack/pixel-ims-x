@@ -170,6 +170,7 @@ class SettingsRepository(private val context: Context) {
             putString(slotKey(slotIndex, "user_agent"), settings.userAgent)
             putBoolean(slotKey(slotIndex, "prefer_wfc_default"), settings.preferWifiCallingByDefault)
             putInt(slotKey(slotIndex, "ussd_over_ims"), triState(settings.ussdOverIms))
+            putInt(slotKey(slotIndex, "sms_over_ims"), triState(settings.smsOverIms))
             apply()
         }
     }
@@ -202,6 +203,7 @@ class SettingsRepository(private val context: Context) {
             userAgent = prefs.getString(slotKey(slotIndex, "user_agent"), "") ?: "",
             preferWifiCallingByDefault = prefs.getBoolean(slotKey(slotIndex, "prefer_wfc_default"), true),
             ussdOverIms = triState(prefs.getInt(slotKey(slotIndex, "ussd_over_ims"), -1)),
+            smsOverIms = triState(prefs.getInt(slotKey(slotIndex, "sms_over_ims"), -1)),
         )
     }
 
@@ -242,6 +244,7 @@ class SettingsRepository(private val context: Context) {
             obj.put("userAgent", settings.userAgent)
             obj.put("preferWifiCallingByDefault", settings.preferWifiCallingByDefault)
             obj.put("ussdOverIms", settings.ussdOverIms ?: JSONObject.NULL)
+            obj.put("smsOverIms", settings.smsOverIms ?: JSONObject.NULL)
             slots.put(obj)
         }
         root.put("slots", slots)
@@ -289,6 +292,7 @@ class SettingsRepository(private val context: Context) {
                 // optBoolean: files exported by <= 2.0.0 have no such key.
                 preferWifiCallingByDefault = obj.optBoolean("preferWifiCallingByDefault", true),
                 ussdOverIms = obj.optTriState("ussdOverIms"),
+                smsOverIms = obj.optTriState("smsOverIms"),
             )
             saveSlotSettings(slotIndex, settings)
         }
@@ -334,6 +338,11 @@ data class SubscriptionSettings(
      * carrier's own KEY_CARRIER_USSD_METHOD_INT stays.
      */
     val ussdOverIms: Boolean? = null,
+    /**
+     * SMS over IMS with CS retry on failure (true) or SMS over IMS off (false). Null: not
+     * managed, the carrier's ImsSms keys stay. May have no effect with Shannon IMS.
+     */
+    val smsOverIms: Boolean? = null,
 )
 
 /** A SIM's VoIMS opt-in and "4G calling" values as found before we changed them; -1 = unset. */
