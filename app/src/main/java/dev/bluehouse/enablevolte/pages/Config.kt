@@ -346,7 +346,8 @@ fun Config(
                         false
                     } else {
                         moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_WFC_IMS_AVAILABLE_BOOL, true)
-                        moder.restartIMSRegistration()
+                        // Coalesced with the restart applyImsExtras asks for below.
+                        moder.scheduleImsRestart()
                         true
                     }
                 saveCurrentSettings()
@@ -360,7 +361,7 @@ fun Config(
                         false
                     } else {
                         moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_DEFAULT_WFC_IMS_ROAMING_ENABLED_BOOL, true)
-                        moder.restartIMSRegistration()
+                        moder.scheduleImsRestart()
                         true
                     }
                 saveCurrentSettings()

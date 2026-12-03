@@ -35,6 +35,12 @@ object InterfaceCache {
 private const val SHELL_PACKAGE = "com.android.shell"
 
 /** Subscription database columns (SubscriptionManager.VOIMS_OPT_IN_STATUS / ENHANCED_4G_MODE_ENABLED). */
+/** Long enough for a tap's carrier config writes to land and for ImsStack to load them. */
+private const val IMS_RESTART_DELAY_MS = 2_000L
+
+/** Shared by every [SubscriptionModer], so screens that build their own still coalesce. */
+private val imsRestartCoalescer = ImsRestartCoalescer(IMS_RESTART_DELAY_MS)
+
 private const val COLUMN_VOIMS_OPT_IN = "voims_opt_in_status"
 private const val COLUMN_ENHANCED_4G_MODE = "volte_vt_enabled"
 
@@ -300,15 +306,24 @@ class SubscriptionModer(
 
     /**
      * Writes the keys [buildImsExtras] derives from [settings] in one override, then restarts
-     * IMS. Keys the settings leave unmanaged are not touched; a value written earlier in this
-     * boot stays until "Reset all settings" or a reboot.
+     * IMS through [scheduleImsRestart]. Keys the settings leave unmanaged are not touched; a
+     * value written earlier in this boot stays until "Reset all settings" or a reboot.
      */
     fun applyImsExtras(settings: SubscriptionSettings) {
         val extras = buildImsExtras(settings, Build.VERSION.SDK_INT)
         if (extras.isEmpty()) return
         Log.d(TAG, "Setting IMS extras $extras")
         publishBundle { putImsExtras(it, extras) }
-        restartIMSRegistration()
+        scheduleImsRestart()
+    }
+
+    /**
+     * Restarts IMS once, [IMS_RESTART_DELAY_MS] after the last call for this subscription.
+     * Use it from switches that write more than once per tap or may be flipped quickly; see
+     * [ImsRestartCoalescer] for why back-to-back resets break SMS over IMS on ImsStack.
+     */
+    fun scheduleImsRestart() {
+        imsRestartCoalescer.schedule(subscriptionId) { restartIMSRegistration() }
     }
 
     /**
