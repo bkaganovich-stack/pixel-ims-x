@@ -190,4 +190,6 @@
     <string name="ims_stack_shannon">Shannon</string>
     <string name="ims_stack_aosp">AOSP ImsStack (MediaTek)</string>
     <string name="ims_stack_unknown">Unknown</string>
+    <string name="prefer_wifi_calling_by_default">Prefer Wi-Fi calling by default</string>
+    <string name="prefer_wifi_calling_by_default_hint">With VoWiFi on, the default Wi-Fi calling mode becomes “Wi-Fi preferred”. A mode you picked in the SIM settings is kept. Turning this off takes effect after “Reset all settings” or a reboot.</string>
 </resources>

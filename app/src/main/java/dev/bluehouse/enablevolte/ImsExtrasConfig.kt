@@ -1,0 +1,66 @@
+package dev.bluehouse.enablevolte
+
+import android.os.Bundle
+import android.telephony.CarrierConfigManager
+import android.telephony.ims.ImsMmTelManager
+
+/**
+ * Carrier config keys written in addition to the plain toggles of [SubscriptionSettings]:
+ * keys whose value depends on more than one setting, or that are written only when the
+ * user has chosen to manage them.
+ *
+ * Pure: returns a map rather than a [Bundle], because Bundle does not work in JVM unit
+ * tests. [putImsExtras] moves the result into a Bundle.
+ *
+ * A key that is absent here is left alone: the carrier's value (or an override still held
+ * from earlier in this boot) stays in place.
+ */
+fun buildImsExtras(
+    settings: SubscriptionSettings,
+    sdk: Int,
+): Map<String, Any> {
+    val extras = linkedMapOf<String, Any>()
+
+    // Item 5: make "Wi-Fi preferred" the default Wi-Fi calling mode. Only the default
+    // changes; a mode the user picked in the SIM settings is stored in siminfo and wins.
+    if (settings.voWiFiEnabled && settings.preferWifiCallingByDefault) {
+        extras[CarrierConfigManager.KEY_CARRIER_DEFAULT_WFC_IMS_MODE_INT] = ImsMmTelManager.WIFI_MODE_WIFI_PREFERRED
+        if (settings.voWiFiEnabledWhileRoaming) {
+            extras[CarrierConfigManager.KEY_CARRIER_DEFAULT_WFC_IMS_ROAMING_MODE_INT] = ImsMmTelManager.WIFI_MODE_WIFI_PREFERRED
+        }
+    }
+
+    return extras
+}
+
+/** Copies the result of [buildImsExtras] into [bundle]. */
+fun putImsExtras(
+    bundle: Bundle,
+    extras: Map<String, Any>,
+) {
+    for ((key, value) in extras) {
+        when (value) {
+            is Boolean -> bundle.putBoolean(key, value)
+            is Int -> bundle.putInt(key, value)
+            is IntArray -> bundle.putIntArray(key, value)
+            is String -> bundle.putString(key, value)
+            else -> error("unsupported carrier config value for $key: ${value.javaClass.name}")
+        }
+    }
+}
+
+/**
+ * Whether every key in [expected] reads back with the same value from the live config.
+ * [read] returns the live value or null when the key is missing.
+ */
+fun imsExtrasMatch(
+    expected: Map<String, Any>,
+    read: (String) -> Any?,
+): Boolean =
+    expected.all { (key, value) ->
+        val actual = read(key)
+        when (value) {
+            is IntArray -> actual is IntArray && actual.sortedArray().contentEquals(value.sortedArray())
+            else -> actual == value
+        }
+    }

@@ -151,6 +151,7 @@ class SettingsRepository(private val context: Context) {
             putBoolean(slotKey(slotIndex, "hide_enhanced"), settings.hideEnhancedDataIconEnabled)
             putBoolean(slotKey(slotIndex, "4g_plus"), settings.is4GPlusEnabled)
             putString(slotKey(slotIndex, "user_agent"), settings.userAgent)
+            putBoolean(slotKey(slotIndex, "prefer_wfc_default"), settings.preferWifiCallingByDefault)
             apply()
         }
     }
@@ -181,6 +182,7 @@ class SettingsRepository(private val context: Context) {
             hideEnhancedDataIconEnabled = prefs.getBoolean(slotKey(slotIndex, "hide_enhanced"), false),
             is4GPlusEnabled = prefs.getBoolean(slotKey(slotIndex, "4g_plus"), false),
             userAgent = prefs.getString(slotKey(slotIndex, "user_agent"), "") ?: "",
+            preferWifiCallingByDefault = prefs.getBoolean(slotKey(slotIndex, "prefer_wfc_default"), true),
         )
     }
 
@@ -219,6 +221,7 @@ class SettingsRepository(private val context: Context) {
             obj.put("hideEnhancedDataIconEnabled", settings.hideEnhancedDataIconEnabled)
             obj.put("is4GPlusEnabled", settings.is4GPlusEnabled)
             obj.put("userAgent", settings.userAgent)
+            obj.put("preferWifiCallingByDefault", settings.preferWifiCallingByDefault)
             slots.put(obj)
         }
         root.put("slots", slots)
@@ -263,6 +266,8 @@ class SettingsRepository(private val context: Context) {
                 hideEnhancedDataIconEnabled = obj.getBoolean("hideEnhancedDataIconEnabled"),
                 is4GPlusEnabled = obj.getBoolean("is4GPlusEnabled"),
                 userAgent = obj.optString("userAgent", ""),
+                // optBoolean: files exported by <= 2.0.0 have no such key.
+                preferWifiCallingByDefault = obj.optBoolean("preferWifiCallingByDefault", true),
             )
             saveSlotSettings(slotIndex, settings)
         }
@@ -298,6 +303,11 @@ data class SubscriptionSettings(
     val hideEnhancedDataIconEnabled: Boolean,
     val is4GPlusEnabled: Boolean,
     val userAgent: String,
+    /**
+     * With VoWiFi on, make "Wi-Fi preferred" the default Wi-Fi calling mode
+     * (KEY_CARRIER_DEFAULT_WFC_IMS_MODE_INT). A mode picked in the SIM settings still wins.
+     */
+    val preferWifiCallingByDefault: Boolean = true,
 )
 
 /** A SIM's VoIMS opt-in and "4G calling" values as found before we changed them; -1 = unset. */

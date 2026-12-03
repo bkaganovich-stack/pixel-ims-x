@@ -90,17 +90,15 @@ fun Config(
     var hideEnhancedDataIconEnabled by rememberSaveable { mutableStateOf(false) }
     var is4GPlusEnabled by rememberSaveable { mutableStateOf(false) }
     var configuredUserAgent: String? by rememberSaveable { mutableStateOf("") }
+    var preferWifiCallingByDefault by rememberSaveable { mutableStateOf(true) }
     var loading by rememberSaveable { mutableStateOf(true) }
     var simSlotIndex by rememberSaveable { mutableIntStateOf(-1) }
     val scope = rememberCoroutineScope()
 
     // ── Save current UI state to SharedPreferences ────────────────────────────
     // Must be declared before the launcher lambdas that reference it.
-    fun saveCurrentSettings() {
-        if (simSlotIndex < 0) return
-        repo.saveSlotSettings(
-            simSlotIndex,
-            SubscriptionSettings(
+    fun currentSettings() =
+        SubscriptionSettings(
                 voLTEEnabled = voLTEEnabled,
                 persistentVoLTE = persistentVoLTE,
                 voNREnabled = voNREnabled,
@@ -123,14 +121,21 @@ fun Config(
                 hideEnhancedDataIconEnabled = hideEnhancedDataIconEnabled,
                 is4GPlusEnabled = is4GPlusEnabled,
                 userAgent = configuredUserAgent ?: "",
-            ),
-        )
+                preferWifiCallingByDefault = preferWifiCallingByDefault,
+            )
+
+    fun saveCurrentSettings() {
+        if (simSlotIndex < 0) return
+        repo.saveSlotSettings(simSlotIndex, currentSettings())
     }
 
     // Must be declared before the launcher lambdas that reference it.
     fun loadFlags() {
         Log.d(TAG, "loadFlags")
         simSlotIndex = try { moder.simSlotIndex } catch (e: Exception) { -1 }
+        // App-side choices with no single carrier config key behind them: keep what was saved.
+        val saved = if (simSlotIndex >= 0) repo.loadSlotSettings(simSlotIndex) else null
+        preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true
         voLTEEnabled = moder.isVoLteConfigEnabled
         persistentVoLTE =
             VERSION.SDK_INT >= VERSION_CODES.S &&
@@ -318,6 +323,7 @@ fun Config(
                         true
                     }
                 saveCurrentSettings()
+                if (voWiFiEnabled) moder.applyImsExtras(currentSettings())
             }
             BooleanPropertyView(label = stringResource(R.string.enable_vowifi_while_roamed), toggled = voWiFiEnabledWhileRoaming) {
                 voWiFiEnabledWhileRoaming =
@@ -330,7 +336,18 @@ fun Config(
                         true
                     }
                 saveCurrentSettings()
+                if (voWiFiEnabledWhileRoaming) moder.applyImsExtras(currentSettings())
             }
+            BooleanPropertyView(label = stringResource(R.string.prefer_wifi_calling_by_default), toggled = preferWifiCallingByDefault) {
+                preferWifiCallingByDefault = !preferWifiCallingByDefault
+                saveCurrentSettings()
+                moder.applyImsExtras(currentSettings())
+            }
+            Text(
+                text = stringResource(R.string.prefer_wifi_calling_by_default_hint),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.outline,
+            )
             if (VERSION.SDK_INT >= VERSION_CODES.Q) {
                 BooleanPropertyView(
                     label = stringResource(R.string.enable_ss_over_ut),

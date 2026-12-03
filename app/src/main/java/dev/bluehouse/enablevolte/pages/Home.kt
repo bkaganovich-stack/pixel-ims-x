@@ -157,6 +157,8 @@ fun Home(navController: NavController) {
                 val moder = SubscriptionModer(context, subscription.subscriptionId)
                 val slot = try { moder.simSlotIndex } catch (e: Exception) { -1 }
                 if (slot < 0) continue
+                // App-side choices with no single carrier config key behind them: keep what was saved.
+                val saved = repo.loadSlotSettings(slot)
                 repo.saveSlotSettings(
                     slot,
                     SubscriptionSettings(
@@ -188,6 +190,7 @@ fun Home(navController: NavController) {
                         hideEnhancedDataIconEnabled = VERSION.SDK_INT >= VERSION_CODES.R && moder.isHideEnhancedDataIconEnabled,
                         is4GPlusEnabled = moder.is4GPlusEnabled,
                         userAgent = try { moder.userAgentConfig } catch (e: Exception) { "" } ?: "",
+                        preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true,
                     ),
                 )
                 Log.d(TAG, "Saved settings for slot $slot (subId=${subscription.subscriptionId})")

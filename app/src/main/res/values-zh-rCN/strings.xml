@@ -160,4 +160,6 @@
     <string name="ims_stack_shannon">Shannon</string>
     <string name="ims_stack_aosp">AOSP ImsStack (MediaTek)</string>
     <string name="ims_stack_unknown">未知</string>
+    <string name="prefer_wifi_calling_by_default">默认首选 WLAN 通话</string>
+    <string name="prefer_wifi_calling_by_default_hint">启用 VoWiFi 时，将 WLAN 通话的默认模式设为“首选 WLAN”。在 SIM 卡设置中手动选择的模式保持不变。关闭此项需在“重置所有设置”或重启后生效。</string>
 </resources>

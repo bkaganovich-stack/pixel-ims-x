@@ -299,6 +299,19 @@ class SubscriptionModer(
     fun clearCarrierConfig(): Future<BrokerResult> = this.overrideConfig(null)
 
     /**
+     * Writes the keys [buildImsExtras] derives from [settings] in one override, then restarts
+     * IMS. Keys the settings leave unmanaged are not touched; a value written earlier in this
+     * boot stays until "Reset all settings" or a reboot.
+     */
+    fun applyImsExtras(settings: SubscriptionSettings) {
+        val extras = buildImsExtras(settings, Build.VERSION.SDK_INT)
+        if (extras.isEmpty()) return
+        Log.d(TAG, "Setting IMS extras $extras")
+        publishBundle { putImsExtras(it, extras) }
+        restartIMSRegistration()
+    }
+
+    /**
      * Sets [CarrierConfigManager.KEY_CARRIER_NR_AVAILABILITIES_INT_ARRAY]. Turning SA off
      * leaves NSA in place rather than emptying the array, which is what stock Pixel
      * carrier configs ship and avoids disabling 5G outright.
@@ -343,6 +356,8 @@ class SubscriptionModer(
         if (settings.userAgent.isNotBlank()) {
             bundle.putString(KEY_IMS_USER_AGENT, settings.userAgent)
         }
+
+        putImsExtras(bundle, buildImsExtras(settings, Build.VERSION.SDK_INT))
 
         if (Build.VERSION.SDK_INT >= VERSION_CODES.UPSIDE_DOWN_CAKE) {
             bundle.putBoolean(CarrierConfigManager.KEY_VONR_ENABLED_BOOL, settings.voNREnabled)
@@ -436,7 +451,8 @@ class SubscriptionModer(
                 ssOverUtEnabled == settings.ssOverUtEnabled &&
                 ssOverCDMAEnabled == settings.ssOverCDMAEnabled &&
                 is4GPlusEnabled == settings.is4GPlusEnabled &&
-                wfcSpnFormatIndex == settings.wfcSpnFormatIndex
+                wfcSpnFormatIndex == settings.wfcSpnFormatIndex &&
+                imsExtrasMatch(buildImsExtras(settings, Build.VERSION.SDK_INT)) { getValue(it) }
         } catch (e: Throwable) {
             Log.d(TAG, "matchesSettings: could not read config, assuming mismatch", e)
             false
