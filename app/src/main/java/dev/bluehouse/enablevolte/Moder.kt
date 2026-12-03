@@ -204,8 +204,25 @@ class SubscriptionModer(
             return cal.get(Calendar.YEAR) > 2025 || (cal.get(Calendar.YEAR) == 2025 && cal.get(Calendar.MONTH) >= 9)
         }
 
-    /** Writes [bundle] (or clears our overrides when null). Runs on the [BrokerQueue] thread. */
+    /**
+     * Writes [bundle] (or clears our overrides when null). Runs on the [BrokerQueue] thread.
+     *
+     * Every write is stamped before and after: the loader answers it with
+     * ACTION_CARRIER_CONFIG_CHANGED, and [CarrierConfigReceiver] must see that as our own
+     * echo. Otherwise a toggle in the UI, or "Reset all settings", would queue
+     * [AutoApplyWorker], which could write the saved settings back over it.
+     */
     private fun writeConfigNow(bundle: Bundle?): BrokerResult {
+        val repo = SettingsRepository(context)
+        repo.lastAppliedAt = System.currentTimeMillis()
+        return try {
+            writeConfigUnstamped(bundle)
+        } finally {
+            repo.lastAppliedAt = System.currentTimeMillis()
+        }
+    }
+
+    private fun writeConfigUnstamped(bundle: Bundle?): BrokerResult {
         if (useBroker) {
             val args = if (bundle != null) Bundle(bundle) else Bundle().apply { putBoolean(ARG_CLEAR, true) }
             args.putInt(ARG_SUB_ID, subscriptionId)
