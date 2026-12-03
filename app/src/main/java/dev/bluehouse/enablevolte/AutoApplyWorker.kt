@@ -98,7 +98,10 @@ class AutoApplyWorker(
      */
     private suspend fun applySettings(repo: SettingsRepository): Int {
         BootLog.append(applicationContext, WORKER_TAG, "IMS stack: ${ImsStackDetector.get(applicationContext)}")
-        val subscriptions = CarrierModer(applicationContext).subscriptions
+        val subscriptions =
+            CarrierModer(applicationContext).activeSubscriptions { subId ->
+                BootLog.append(applicationContext, WORKER_TAG, "subId $subId: satellite-only (NTN), skipping")
+            }
         if (subscriptions.isEmpty()) {
             BootLog.append(applicationContext, WORKER_TAG, "no active subscriptions")
             return 0

@@ -107,12 +107,28 @@ open class Moder {
 class CarrierModer(
     private val context: Context,
 ) : Moder() {
+    /** The SIM in slot [index], or null if there is none or it is satellite-only (NTN). */
     fun getActiveSubscriptionInfoForSimSlotIndex(index: Int): SubscriptionInfo? {
         val sub = this.loadCachedInterface { sub }
-        return sub.getActiveSubscriptionInfoForSimSlotIndex(index, null, null)
+        return sub.getActiveSubscriptionInfoForSimSlotIndex(index, null, null)?.takeUnless { it.isNonTerrestrialOnly() }
     }
 
+    /**
+     * Active subscriptions without satellite-only (NTN) profiles. The one place the app,
+     * [AutoApplyWorker] and export take their SIM list from, so none of them can write
+     * settings into a satellite profile.
+     */
     val subscriptions: List<SubscriptionInfo>
+        get() = activeSubscriptions(onSkipped = null)
+
+    /** Like [subscriptions], reporting the subId of every satellite-only profile it drops. */
+    fun activeSubscriptions(onSkipped: ((Int) -> Unit)?): List<SubscriptionInfo> {
+        val (kept, skipped) = partitionTerrestrial(allActiveSubscriptions) { it.isNonTerrestrialOnly() }
+        onSkipped?.let { report -> skipped.forEach { report(it.subscriptionId) } }
+        return kept
+    }
+
+    private val allActiveSubscriptions: List<SubscriptionInfo>
         get() {
             val sub = this.loadCachedInterface { sub }
             return try {
