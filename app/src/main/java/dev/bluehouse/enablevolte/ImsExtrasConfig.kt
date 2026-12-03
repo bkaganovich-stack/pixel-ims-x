@@ -30,8 +30,25 @@ fun buildImsExtras(
         }
     }
 
+    // Item 2: USSD over IMS. Null writes nothing, so carriers whose own profile already
+    // says IMS are not pushed back to CS. USSD_OVER_IMS_ONLY (3) is never written: it
+    // removes the 3G/2G fallback.
+    if (sdk >= SDK_S) {
+        when (settings.ussdOverIms) {
+            true -> {
+                extras[CarrierConfigManager.KEY_CARRIER_USSD_METHOD_INT] = CarrierConfigManager.USSD_OVER_IMS_PREFERRED
+                extras[CarrierConfigManager.ImsSs.KEY_NETWORK_INITIATED_USSD_OVER_IMS_SUPPORTED_BOOL] = true
+            }
+            false -> extras[CarrierConfigManager.KEY_CARRIER_USSD_METHOD_INT] = CarrierConfigManager.USSD_OVER_CS_PREFERRED
+            null -> Unit
+        }
+    }
+
     return extras
 }
+
+/** Build.VERSION_CODES.S, spelled out so the pure code needs no Android class at runtime. */
+private const val SDK_S = 31
 
 /** Copies the result of [buildImsExtras] into [bundle]. */
 fun putImsExtras(

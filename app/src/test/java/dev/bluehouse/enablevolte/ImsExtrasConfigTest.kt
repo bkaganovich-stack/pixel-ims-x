@@ -12,6 +12,12 @@ private const val WFC_MODE = "carrier_default_wfc_ims_mode_int"
 private const val WFC_ROAMING_MODE = "carrier_default_wfc_ims_roaming_mode_int"
 private const val WIFI_PREFERRED = 2
 
+private const val USSD_METHOD = "carrier_ussd_method_int"
+private const val NI_USSD_OVER_IMS = "imsss.network_initiated_ussd_over_ims_supported_bool"
+private const val USSD_OVER_CS_PREFERRED = 0
+private const val USSD_OVER_IMS_PREFERRED = 1
+private const val USSD_OVER_IMS_ONLY = 3
+
 fun baseSettings() =
     SubscriptionSettings(
         voLTEEnabled = true,
@@ -65,6 +71,48 @@ class ImsExtrasConfigTest {
     fun noWfcModeWhenPreferenceOff() {
         val settings = baseSettings().copy(voWiFiEnabled = true, voWiFiEnabledWhileRoaming = true, preferWifiCallingByDefault = false)
         assertTrue(buildImsExtras(settings, SDK_S).isEmpty())
+    }
+
+    // ── Item 2: USSD over IMS ────────────────────────────────────────────────
+
+    @Test
+    fun ussdNullWritesNothing() {
+        val extras = buildImsExtras(baseSettings().copy(ussdOverIms = null), SDK_S)
+        assertFalse(USSD_METHOD in extras)
+        assertFalse(NI_USSD_OVER_IMS in extras)
+    }
+
+    @Test
+    fun ussdTrueIsImsPreferredWithNetworkInitiated() {
+        val extras = buildImsExtras(baseSettings().copy(ussdOverIms = true), SDK_S)
+        assertEquals(USSD_OVER_IMS_PREFERRED, extras[USSD_METHOD])
+        assertEquals(true, extras[NI_USSD_OVER_IMS])
+    }
+
+    @Test
+    fun ussdFalseIsCsPreferred() {
+        val extras = buildImsExtras(baseSettings().copy(ussdOverIms = false), SDK_S)
+        assertEquals(USSD_OVER_CS_PREFERRED, extras[USSD_METHOD])
+        assertFalse(NI_USSD_OVER_IMS in extras)
+    }
+
+    @Test
+    fun ussdNeverImsOnly() {
+        for (ussd in listOf(null, true, false)) {
+            for (sdk in listOf(SDK_R, SDK_S, 36)) {
+                val extras = buildImsExtras(baseSettings().copy(ussdOverIms = ussd, voWiFiEnabled = true), sdk)
+                assertFalse("ussd=$ussd sdk=$sdk", extras[USSD_METHOD] == USSD_OVER_IMS_ONLY)
+            }
+        }
+    }
+
+    @Test
+    fun ussdNotWrittenBeforeAndroid12() {
+        for (ussd in listOf(true, false)) {
+            val extras = buildImsExtras(baseSettings().copy(ussdOverIms = ussd), SDK_R)
+            assertFalse(USSD_METHOD in extras)
+            assertFalse(NI_USSD_OVER_IMS in extras)
+        }
     }
 
     // ── Matching against the live config ─────────────────────────────────────

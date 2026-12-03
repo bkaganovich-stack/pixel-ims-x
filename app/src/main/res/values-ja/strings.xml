@@ -162,4 +162,5 @@
   <string name="ims_stack_unknown">不明</string>
   <string name="prefer_wifi_calling_by_default">Wi-Fi 通話を既定で優先</string>
   <string name="prefer_wifi_calling_by_default_hint">Wi-Fi 通話が有効なとき、既定の通話モードを「Wi-Fi を優先」にします。SIM 設定で選んだモードはそのまま保持されます。オフにした場合は「設定をすべてリセット」または再起動後に反映されます。</string>
+  <string name="ussd_over_ims">IMS 経由の USSD (4G / Wi-Fi、3G にフォールバック)</string>
 </resources>

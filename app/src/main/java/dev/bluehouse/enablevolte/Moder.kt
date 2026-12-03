@@ -956,6 +956,11 @@ class SubscriptionModer(
                 false
             }
 
+    /** Whether the live config sends USSD over IMS first (USSD_OVER_IMS_PREFERRED). */
+    val isUssdOverImsConfigured: Boolean
+        @RequiresApi(VERSION_CODES.S)
+        get() = this.getIntValue(CarrierConfigManager.KEY_CARRIER_USSD_METHOD_INT) == CarrierConfigManager.USSD_OVER_IMS_PREFERRED
+
     val userAgentConfig: String
         get() = this.getStringValue(KEY_IMS_USER_AGENT) ?: ""
 
