@@ -53,8 +53,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Every moment the platform may have discarded our (non-persistent) overrides:
-             a reboot, our own APK being replaced, or the carrier config being reloaded. -->
+        <!-- Moments the platform may have discarded our (non-persistent) overrides: a reboot
+             or our own APK being replaced. All sent by the system, so not exported. -->
         <receiver
             android:name=".BootReceiver"
             android:exported="false">
@@ -63,6 +63,17 @@
                 <!-- HTC/Huawei quick-boot support -->
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The carrier config being reloaded (SIM reload, network reset, phone process
+             restart). Exported because CarrierConfigLoader sends it from the phone uid
+             (1001), which a non-exported receiver never hears from. The action is a
+             protected broadcast, so no other app can send it. -->
+        <receiver
+            android:name=".CarrierConfigReceiver"
+            android:exported="true">
+            <intent-filter>
                 <action android:name="android.telephony.action.CARRIER_CONFIG_CHANGED" />
             </intent-filter>
         </receiver>

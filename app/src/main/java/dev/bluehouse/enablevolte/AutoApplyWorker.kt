@@ -121,9 +121,8 @@ class AutoApplyWorker(
                 continue
             }
 
-            // Recorded before the call: ACTION_CARRIER_CONFIG_CHANGED can land while
-            // overrideConfig is still running, and the echo guard must already see it.
-            repo.lastAppliedAt = System.currentTimeMillis()
+            // The write stamps repo.lastAppliedAt itself (SubscriptionModer.writeConfigNow),
+            // so the broadcasts it causes are ignored as our own echo.
             val result = withContext(Dispatchers.IO) { moder.applyAllSettings(settings).get() }
             if (!result.ok) {
                 BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: apply FAILED: ${result.error}")

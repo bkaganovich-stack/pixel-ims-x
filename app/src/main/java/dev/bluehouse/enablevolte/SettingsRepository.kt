@@ -53,7 +53,9 @@ class SettingsRepository(private val context: Context) {
         set(value) = prefs.edit().putLong(KEY_LAST_APPLIED_BOOT_ID, value).apply()
 
     /**
-     * When we last called overrideConfig ourselves.
+     * When we last called overrideConfig ourselves. Stamped around each actual write only,
+     * never by [markApplied]: a run that wrote nothing (no SIM yet after a phone process
+     * restart, or the config already matched) must not mute the next genuine reload.
      *
      * Persisted rather than held in a static field: ACTION_CARRIER_CONFIG_CHANGED can start a
      * fresh process, where an in-memory timestamp would read back as 0 and defeat the echo
@@ -76,7 +78,6 @@ class SettingsRepository(private val context: Context) {
         prefs
             .edit()
             .putLong(KEY_LAST_APPLIED_BOOT_ID, currentBootId)
-            .putLong(KEY_LAST_APPLIED_AT, System.currentTimeMillis())
             .putString(KEY_LAST_APPLIED_FINGERPRINT, Build.FINGERPRINT)
             .apply()
     }
