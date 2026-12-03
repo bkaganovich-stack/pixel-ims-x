@@ -41,7 +41,7 @@ The app works through the standard system API `CarrierConfigManager`, using the 
 
 <p align="center">
   <a href="https://github.com/bkaganovich-stack/pixel-ims-x/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" height="80" alt="Get it on GitHub" /></a>
-  <a href="https://shizustore.com/apps/pixel-ims-bkaganovich-stack-s-fork"><img src="https://raw.githubusercontent.com/timschneeb/ShizuStore/refs/heads/master/artwork/get-it-on-shizustore.png" height="80" alt="Get it on ShizuStore" /></a>
+  <a href="https://shizustore.com/apps/io-github-bkaganovich-stack-pixelimsx"><img src="https://raw.githubusercontent.com/timschneeb/ShizuStore/refs/heads/master/artwork/get-it-on-shizustore.png" height="80" alt="Get it on ShizuStore" /></a>
 </p>
 
 > [!TIP]
