@@ -148,6 +148,18 @@ fun Home(navController: NavController) {
         }
     }
 
+    // The SIM list can change while we are in the background, e.g. "Reset mobile network
+    // settings" restarts the phone process. Reload it on the way back.
+    OnLifecycleEvent { _, event ->
+        if (event == Lifecycle.Event.ON_RESUME && shizukuGranted) {
+            try {
+                loadFlags()
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Could not reload subscriptions", e)
+            }
+        }
+    }
+
     // ── Reads current carrier config for every subscription via Shizuku
     //    and persists it to SharedPreferences so exportToJson() is always up-to-date.
     //    Must be called on a background thread (Shizuku IPC).
