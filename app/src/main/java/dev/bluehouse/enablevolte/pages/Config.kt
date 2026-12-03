@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import dev.bluehouse.enablevolte.CarrierModer
+import dev.bluehouse.enablevolte.ImsStack
+import dev.bluehouse.enablevolte.ImsStackDetector
 import dev.bluehouse.enablevolte.R
 import dev.bluehouse.enablevolte.SettingsRepository
 import dev.bluehouse.enablevolte.ShizukuStatus
@@ -90,17 +92,22 @@ fun Config(
     var hideEnhancedDataIconEnabled by rememberSaveable { mutableStateOf(false) }
     var is4GPlusEnabled by rememberSaveable { mutableStateOf(false) }
     var configuredUserAgent: String? by rememberSaveable { mutableStateOf("") }
+    var preferWifiCallingByDefault by rememberSaveable { mutableStateOf(true) }
+
+    // Null: not managed by us. The switch then shows what the live config says.
+    var ussdOverIms by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var liveUssdOverIms by rememberSaveable { mutableStateOf(false) }
+    var smsOverIms by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var liveSmsOverIms by rememberSaveable { mutableStateOf(false) }
+    val isShannon = remember { ImsStackDetector.get(context) == ImsStack.SHANNON }
     var loading by rememberSaveable { mutableStateOf(true) }
     var simSlotIndex by rememberSaveable { mutableIntStateOf(-1) }
     val scope = rememberCoroutineScope()
 
     // ── Save current UI state to SharedPreferences ────────────────────────────
     // Must be declared before the launcher lambdas that reference it.
-    fun saveCurrentSettings() {
-        if (simSlotIndex < 0) return
-        repo.saveSlotSettings(
-            simSlotIndex,
-            SubscriptionSettings(
+    fun currentSettings() =
+        SubscriptionSettings(
                 voLTEEnabled = voLTEEnabled,
                 persistentVoLTE = persistentVoLTE,
                 voNREnabled = voNREnabled,
@@ -123,14 +130,39 @@ fun Config(
                 hideEnhancedDataIconEnabled = hideEnhancedDataIconEnabled,
                 is4GPlusEnabled = is4GPlusEnabled,
                 userAgent = configuredUserAgent ?: "",
-            ),
-        )
+                preferWifiCallingByDefault = preferWifiCallingByDefault,
+                ussdOverIms = ussdOverIms,
+                smsOverIms = smsOverIms,
+            )
+
+    fun saveCurrentSettings() {
+        if (simSlotIndex < 0) return
+        repo.saveSlotSettings(simSlotIndex, currentSettings())
     }
 
     // Must be declared before the launcher lambdas that reference it.
     fun loadFlags() {
         Log.d(TAG, "loadFlags")
         simSlotIndex = try { moder.simSlotIndex } catch (e: Exception) { -1 }
+        // App-side choices with no single carrier config key behind them: keep what was saved.
+        val saved = if (simSlotIndex >= 0) repo.loadSlotSettings(simSlotIndex) else null
+        preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true
+        ussdOverIms = saved?.ussdOverIms
+        smsOverIms = saved?.smsOverIms
+        liveSmsOverIms =
+            VERSION.SDK_INT >= VERSION_CODES.S &&
+            try {
+                moder.isSmsOverImsConfigured
+            } catch (e: Exception) {
+                false
+            }
+        liveUssdOverIms =
+            VERSION.SDK_INT >= VERSION_CODES.S &&
+            try {
+                moder.isUssdOverImsConfigured
+            } catch (e: Exception) {
+                false
+            }
         voLTEEnabled = moder.isVoLteConfigEnabled
         persistentVoLTE =
             VERSION.SDK_INT >= VERSION_CODES.S &&
@@ -314,10 +346,13 @@ fun Config(
                         false
                     } else {
                         moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_WFC_IMS_AVAILABLE_BOOL, true)
-                        moder.restartIMSRegistration()
+                        // Coalesced with the restart applyImsExtras asks for below.
+                        moder.scheduleImsRestart()
                         true
                     }
                 saveCurrentSettings()
+                // Re-derive the keys that depend on VoWiFi (default Wi-Fi calling mode).
+                moder.applyImsExtras(currentSettings())
             }
             BooleanPropertyView(label = stringResource(R.string.enable_vowifi_while_roamed), toggled = voWiFiEnabledWhileRoaming) {
                 voWiFiEnabledWhileRoaming =
@@ -326,11 +361,22 @@ fun Config(
                         false
                     } else {
                         moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_DEFAULT_WFC_IMS_ROAMING_ENABLED_BOOL, true)
-                        moder.restartIMSRegistration()
+                        moder.scheduleImsRestart()
                         true
                     }
                 saveCurrentSettings()
+                if (voWiFiEnabledWhileRoaming) moder.applyImsExtras(currentSettings())
             }
+            BooleanPropertyView(label = stringResource(R.string.prefer_wifi_calling_by_default), toggled = preferWifiCallingByDefault) {
+                preferWifiCallingByDefault = !preferWifiCallingByDefault
+                saveCurrentSettings()
+                moder.applyImsExtras(currentSettings())
+            }
+            Text(
+                text = stringResource(R.string.prefer_wifi_calling_by_default_hint),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.outline,
+            )
             if (VERSION.SDK_INT >= VERSION_CODES.Q) {
                 BooleanPropertyView(
                     label = stringResource(R.string.enable_ss_over_ut),
@@ -415,6 +461,37 @@ fun Config(
                         }
                     saveCurrentSettings()
                 }
+            }
+            BooleanPropertyView(
+                label = stringResource(R.string.ussd_over_ims),
+                toggled = ussdOverIms ?: liveUssdOverIms,
+                minSdk = VERSION_CODES.S,
+            ) {
+                if (VERSION.SDK_INT >= VERSION_CODES.S) {
+                    ussdOverIms = !(ussdOverIms ?: liveUssdOverIms)
+                    saveCurrentSettings()
+                    moder.applyImsExtras(currentSettings())
+                }
+            }
+            BooleanPropertyView(
+                label = stringResource(R.string.sms_over_ims),
+                toggled = smsOverIms ?: liveSmsOverIms,
+                minSdk = VERSION_CODES.S,
+            ) {
+                if (VERSION.SDK_INT >= VERSION_CODES.S) {
+                    smsOverIms = !(smsOverIms ?: liveSmsOverIms)
+                    saveCurrentSettings()
+                    moder.applyImsExtras(currentSettings())
+                }
+            }
+            if (isShannon && VERSION.SDK_INT >= VERSION_CODES.S) {
+                // Shannon IMS reads the AOSP imssms.* keys only in a separate mode; not
+                // confirmed on a device yet.
+                Text(
+                    text = stringResource(R.string.may_have_no_effect_on_device),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.outline,
+                )
             }
             BooleanPropertyView(label = stringResource(R.string.allow_adding_apns), toggled = allowAddingAPNs) {
                 allowAddingAPNs =
@@ -664,6 +741,12 @@ fun Config(
                 val crossSimRestored = moder.restoreBackupCallingFlag(repo)
                 scope.launch {
                     withContext(Dispatchers.IO) {
+                        // Back to "not managed", or auto-apply would write these keys again.
+                        if (simSlotIndex >= 0) {
+                            repo.loadSlotSettings(simSlotIndex)?.let {
+                                repo.saveSlotSettings(simSlotIndex, it.copy(ussdOverIms = null, smsOverIms = null))
+                            }
+                        }
                         // Wait for all three: re-reading earlier would show the old values.
                         cleared.get()
                         restored.get()

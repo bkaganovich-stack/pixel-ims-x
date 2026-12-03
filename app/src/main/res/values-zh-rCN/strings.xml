@@ -156,4 +156,13 @@
     <string name="conflict_automatic">会自行重新应用自己的运营商设置，因此重启后可能覆盖你的设置。点按可打开应用信息。</string>
     <string name="conflict_manual">仅在你使用时修改运营商设置。点按可打开应用信息。</string>
     <string name="diag_verdict_warnings">没有直接阻止 5G 的设置，但请查看下面的警告。</string>
+    <string name="diag_ims_stack">IMS 协议栈：%1$s</string>
+    <string name="ims_stack_shannon">Shannon</string>
+    <string name="ims_stack_aosp">AOSP ImsStack (MediaTek)</string>
+    <string name="ims_stack_unknown">未知</string>
+    <string name="prefer_wifi_calling_by_default">默认首选 WLAN 通话</string>
+    <string name="prefer_wifi_calling_by_default_hint">启用 VoWiFi 时，将 WLAN 通话的默认模式设为“首选 WLAN”。在 SIM 卡设置中手动选择的模式保持不变。关闭此项需在“重置所有设置”或重启后生效。</string>
+    <string name="ussd_over_ims">通过 IMS 发送 USSD（4G / WLAN，可回退到 3G）</string>
+    <string name="sms_over_ims">通过 IMS 发送短信（失败时经 CS 重试）</string>
+    <string name="may_have_no_effect_on_device">在此设备上可能不起作用。</string>
 </resources>

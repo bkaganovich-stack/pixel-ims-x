@@ -3,6 +3,7 @@ package dev.bluehouse.enablevolte
 import android.app.IActivityManager
 import android.content.pm.PackageManager
 import android.os.BaseBundle
+import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
 import android.telephony.SubscriptionInfo
@@ -79,6 +80,31 @@ fun stopDelegateShellPermissionIdentityCompat(
         throw e.cause ?: e
     }
 }
+
+/**
+ * True for a satellite-only (NTN) subscription, such as the Skylo eSIM profile on Pixel 9
+ * and newer. Such a profile has no IMS to configure, so it is never shown or written to.
+ * False on Android 14 and older and on any error.
+ */
+fun SubscriptionInfo.isNonTerrestrialOnly(): Boolean =
+    if (Build.VERSION.SDK_INT >= 35) {
+        try {
+            isOnlyNonTerrestrialNetwork
+        } catch (e: Throwable) {
+            false
+        }
+    } else {
+        false
+    }
+
+/**
+ * Splits [subscriptions] into those we manage and the satellite-only ones we skip.
+ * Kept free of [SubscriptionInfo] calls so it can be unit tested.
+ */
+fun <T> partitionTerrestrial(
+    subscriptions: List<T>,
+    isNonTerrestrialOnly: (T) -> Boolean,
+): Pair<List<T>, List<T>> = subscriptions.partition { !isNonTerrestrialOnly(it) }
 
 val SubscriptionInfo.uniqueName: String
     get() = "${this.displayName} (SIM ${this.simSlotIndex + 1})"

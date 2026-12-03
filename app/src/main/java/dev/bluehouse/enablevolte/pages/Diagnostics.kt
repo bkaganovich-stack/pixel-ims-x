@@ -37,6 +37,8 @@ import dev.bluehouse.enablevolte.CheckStatus
 import dev.bluehouse.enablevolte.DiagnosticCheck
 import dev.bluehouse.enablevolte.DiagnosticFix
 import dev.bluehouse.enablevolte.FiveGDiagnostics
+import dev.bluehouse.enablevolte.ImsStack
+import dev.bluehouse.enablevolte.ImsStackDetector
 import dev.bluehouse.enablevolte.R
 import dev.bluehouse.enablevolte.SettingsRepository
 import dev.bluehouse.enablevolte.SubscriptionModer
@@ -103,6 +105,12 @@ fun Diagnostics(subId: Int) {
     val current = checks ?: return
 
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+        Text(
+            text = stringResource(R.string.diag_ims_stack, stringResource(imsStackLabel(ImsStackDetector.get(context)))),
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
         if (current.isEmpty()) {
             Text(stringResource(R.string.diag_unsupported_android))
             return@Column
@@ -173,6 +181,13 @@ private fun fixLabel(fix: DiagnosticFix): Int =
         DiagnosticFix.OPEN_NETWORK_SETTINGS -> R.string.diag_fix_network_settings
         DiagnosticFix.OPEN_SIM_SETTINGS -> R.string.diag_fix_sim_settings
         DiagnosticFix.RESTART_IMS -> R.string.restart_ims_registration
+    }
+
+fun imsStackLabel(stack: ImsStack): Int =
+    when (stack) {
+        ImsStack.SHANNON -> R.string.ims_stack_shannon
+        ImsStack.AOSP_IMSSTACK -> R.string.ims_stack_aosp
+        ImsStack.UNKNOWN -> R.string.ims_stack_unknown
     }
 
 /** Settings.ACTION_MANAGE_ALL_SIM_PROFILES_SETTINGS, spelled out so it resolves on every SDK. */

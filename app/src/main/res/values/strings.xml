@@ -186,4 +186,13 @@
     <string name="conflict_automatic">Re-applies its own carrier settings by itself, so it can overwrite yours after a reboot. Tap to open app info.</string>
     <string name="conflict_manual">Changes carrier settings only when you use it. Tap to open app info.</string>
     <string name="diag_verdict_warnings">Nothing blocks 5G outright, but see the warnings below.</string>
+    <string name="diag_ims_stack">IMS stack: %1$s</string>
+    <string name="ims_stack_shannon">Shannon</string>
+    <string name="ims_stack_aosp">AOSP ImsStack (MediaTek)</string>
+    <string name="ims_stack_unknown">Unknown</string>
+    <string name="prefer_wifi_calling_by_default">Prefer Wi-Fi calling by default</string>
+    <string name="prefer_wifi_calling_by_default_hint">With VoWiFi on, the default Wi-Fi calling mode becomes “Wi-Fi preferred”. A mode you picked in the SIM settings is kept. Turning this off takes effect after “Reset all settings” or a reboot.</string>
+    <string name="ussd_over_ims">USSD over IMS (4G / Wi-Fi, 3G fallback)</string>
+    <string name="sms_over_ims">SMS over IMS (CS retry on failure)</string>
+    <string name="may_have_no_effect_on_device">May have no effect on this device.</string>
 </resources>

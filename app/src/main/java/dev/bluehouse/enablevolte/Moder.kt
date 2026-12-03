@@ -35,6 +35,12 @@ object InterfaceCache {
 private const val SHELL_PACKAGE = "com.android.shell"
 
 /** Subscription database columns (SubscriptionManager.VOIMS_OPT_IN_STATUS / ENHANCED_4G_MODE_ENABLED). */
+/** Long enough for a tap's carrier config writes to land and for ImsStack to load them. */
+private const val IMS_RESTART_DELAY_MS = 2_000L
+
+/** Shared by every [SubscriptionModer], so screens that build their own still coalesce. */
+private val imsRestartCoalescer = ImsRestartCoalescer(IMS_RESTART_DELAY_MS)
+
 private const val COLUMN_VOIMS_OPT_IN = "voims_opt_in_status"
 private const val COLUMN_ENHANCED_4G_MODE = "volte_vt_enabled"
 
@@ -107,12 +113,28 @@ open class Moder {
 class CarrierModer(
     private val context: Context,
 ) : Moder() {
+    /** The SIM in slot [index], or null if there is none or it is satellite-only (NTN). */
     fun getActiveSubscriptionInfoForSimSlotIndex(index: Int): SubscriptionInfo? {
         val sub = this.loadCachedInterface { sub }
-        return sub.getActiveSubscriptionInfoForSimSlotIndex(index, null, null)
+        return sub.getActiveSubscriptionInfoForSimSlotIndex(index, null, null)?.takeUnless { it.isNonTerrestrialOnly() }
     }
 
+    /**
+     * Active subscriptions without satellite-only (NTN) profiles. The one place the app,
+     * [AutoApplyWorker] and export take their SIM list from, so none of them can write
+     * settings into a satellite profile.
+     */
     val subscriptions: List<SubscriptionInfo>
+        get() = activeSubscriptions(onSkipped = null)
+
+    /** Like [subscriptions], reporting the subId of every satellite-only profile it drops. */
+    fun activeSubscriptions(onSkipped: ((Int) -> Unit)?): List<SubscriptionInfo> {
+        val (kept, skipped) = partitionTerrestrial(allActiveSubscriptions) { it.isNonTerrestrialOnly() }
+        onSkipped?.let { report -> skipped.forEach { report(it.subscriptionId) } }
+        return kept
+    }
+
+    private val allActiveSubscriptions: List<SubscriptionInfo>
         get() {
             val sub = this.loadCachedInterface { sub }
             return try {
@@ -283,6 +305,28 @@ class SubscriptionModer(
     fun clearCarrierConfig(): Future<BrokerResult> = this.overrideConfig(null)
 
     /**
+     * Writes the keys [buildImsExtras] derives from [settings] in one override, then restarts
+     * IMS through [scheduleImsRestart]. Keys the settings leave unmanaged are not touched; a
+     * value written earlier in this boot stays until "Reset all settings" or a reboot.
+     */
+    fun applyImsExtras(settings: SubscriptionSettings) {
+        val extras = buildImsExtras(settings, Build.VERSION.SDK_INT)
+        if (extras.isEmpty()) return
+        Log.d(TAG, "Setting IMS extras $extras")
+        publishBundle { putImsExtras(it, extras) }
+        scheduleImsRestart()
+    }
+
+    /**
+     * Restarts IMS once, [IMS_RESTART_DELAY_MS] after the last call for this subscription.
+     * Use it from switches that write more than once per tap or may be flipped quickly; see
+     * [ImsRestartCoalescer] for why back-to-back resets break SMS over IMS on ImsStack.
+     */
+    fun scheduleImsRestart() {
+        imsRestartCoalescer.schedule(subscriptionId) { restartIMSRegistration() }
+    }
+
+    /**
      * Sets [CarrierConfigManager.KEY_CARRIER_NR_AVAILABILITIES_INT_ARRAY]. Turning SA off
      * leaves NSA in place rather than emptying the array, which is what stock Pixel
      * carrier configs ship and avoids disabling 5G outright.
@@ -327,6 +371,8 @@ class SubscriptionModer(
         if (settings.userAgent.isNotBlank()) {
             bundle.putString(KEY_IMS_USER_AGENT, settings.userAgent)
         }
+
+        putImsExtras(bundle, buildImsExtras(settings, Build.VERSION.SDK_INT))
 
         if (Build.VERSION.SDK_INT >= VERSION_CODES.UPSIDE_DOWN_CAKE) {
             bundle.putBoolean(CarrierConfigManager.KEY_VONR_ENABLED_BOOL, settings.voNREnabled)
@@ -420,7 +466,8 @@ class SubscriptionModer(
                 ssOverUtEnabled == settings.ssOverUtEnabled &&
                 ssOverCDMAEnabled == settings.ssOverCDMAEnabled &&
                 is4GPlusEnabled == settings.is4GPlusEnabled &&
-                wfcSpnFormatIndex == settings.wfcSpnFormatIndex
+                wfcSpnFormatIndex == settings.wfcSpnFormatIndex &&
+                imsExtrasMatch(buildImsExtras(settings, Build.VERSION.SDK_INT)) { getValue(it) }
         } catch (e: Throwable) {
             Log.d(TAG, "matchesSettings: could not read config, assuming mismatch", e)
             false
@@ -923,6 +970,16 @@ class SubscriptionModer(
             } else {
                 false
             }
+
+    /** Whether the live config sends USSD over IMS first (USSD_OVER_IMS_PREFERRED). */
+    val isUssdOverImsConfigured: Boolean
+        @RequiresApi(VERSION_CODES.S)
+        get() = this.getIntValue(CarrierConfigManager.KEY_CARRIER_USSD_METHOD_INT) == CarrierConfigManager.USSD_OVER_IMS_PREFERRED
+
+    /** Whether the live config allows SMS over IMS. */
+    val isSmsOverImsConfigured: Boolean
+        @RequiresApi(VERSION_CODES.S)
+        get() = this.getBooleanValue(CarrierConfigManager.ImsSms.KEY_SMS_OVER_IMS_SUPPORTED_BOOL)
 
     val userAgentConfig: String
         get() = this.getStringValue(KEY_IMS_USER_AGENT) ?: ""
