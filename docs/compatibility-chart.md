@@ -22,3 +22,17 @@
 | 유럽   | 루마니아 (226)   | Vodafone (01)      | O          | O                          | [링크 참조](https://github.com/kyujin-cho/pixel-volte-patch/discussions/6)                                                                                                 |
 | 유럽   | 루마니아 (226)   | Orange RO (10)     | O          | O                          | [링크 참조](https://github.com/kyujin-cho/pixel-volte-patch/discussions/6)                                                                                                 
 | 오세아니아          | 뉴질랜드  (530)       | Spark NZ (05) | O          | O                                       | [Reference](https://github.com/kyujin-cho/pixel-volte-patch/discussions/1#discussioncomment-4940003)                                                                   |
+
+## Pixel IMS X 2.1.0 기능 – 모델별 확인 결과
+
+USSD over IMS, SMS over IMS, Wi-Fi 통화 기본 모드에 대한 기기별 확인 결과입니다. `?` 는 아직 확인되지 않음을 뜻합니다. 결과는 모델, 통신사, Android 빌드와 함께 알려 주세요.
+
+| 모델                          | IMS 스택        | USSD over IMS | SMS over IMS | Wi-Fi 통화 기본 우선 | 비고 |
+| ----------------------------- | --------------- | ------------- | ------------ | -------------------- | ---- |
+| Pixel 6 / 6 Pro / 6a          | Shannon         | ?             | ?            | ?                    |      |
+| Pixel 7 / 7 Pro / 7a          | Shannon         | ?             | ?            | ?                    |      |
+| Pixel 8 / 8 Pro / 8a          | Shannon         | ?             | ?            | ?                    |      |
+| Pixel Fold                    | Shannon         | ?             | ?            | ?                    |      |
+| Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold / 9a | Shannon | ?   | ?            | ?                    |      |
+| Pixel 10 / 10 Pro / 10 Pro XL / 10 Pro Fold  | Shannon | ?   | ?            | ?                    |      |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | ?             | ?            | ?                    |      |

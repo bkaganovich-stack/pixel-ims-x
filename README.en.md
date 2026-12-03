@@ -215,6 +215,11 @@ This fork is based on the Android 16 QPR2 Beta 3 fix branch by [tdrkDev](https:/
 * **Settings persistence** — every switch change is saved automatically.
 * **Automatic re-apply** — the saved configuration is applied again whenever the carrier settings may have been reset: after a restart, after an app update, and when the system reloads the carrier configuration. The job is placed in a persistent background queue (WorkManager) and runs as soon as Shizuku becomes reachable. If the live configuration already matches the saved one, IMS is left alone. Turn it on with the **Auto-apply settings on reboot** switch on the **Home** tab.
 * **Export and import** — on the **Home** tab you can save the settings of all SIM cards to a JSON file (**Export settings to file**) and restore them on another device (**Import settings from file**).
+* **IMS stack in diagnostics** — the diagnostics screen shows which IMS stack the phone runs: Shannon (Pixel 6–10) or AOSP ImsStack on MediaTek (Pixel 11).
+* **Satellite SIM filter** — the satellite eSIM profile (Skylo, Pixel 9 and newer, Android 15+) is never shown or configured: not by hand, not by auto-apply, not by the QS tiles.
+* **Wi-Fi calling by default** — with VoWiFi on, the default Wi-Fi calling mode becomes "Wi-Fi preferred" (the **Prefer Wi-Fi calling by default** switch). A mode you picked in the SIM settings is kept.
+* **USSD over IMS** — requests such as `*100#` go over IMS on 4G/5G and Wi-Fi, falling back to 3G/2G (Android 12+). Until you touch the switch, the carrier's setting is left alone.
+* **SMS over IMS** — SMS are sent over IMS on LTE/NR (and Wi-Fi with VoWiFi on) and retried over CS on failure (Android 12+). On Pixel 6–10 (Shannon) it may have no effect: not verified yet.
 
 ### Building from source
 
