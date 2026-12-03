@@ -29,6 +29,9 @@
         <package android:name="com.nirmala.pixel5gims" />
         <package android:name="me.ikirby.pixelutils" />
         <package android:name="com.svenuks.imsforpixel" />
+        <!-- IMS stack detection, see ImsStack.kt. -->
+        <package android:name="com.shannon.imsservice" />
+        <package android:name="com.android.imsstack" />
     </queries>
 
     <application

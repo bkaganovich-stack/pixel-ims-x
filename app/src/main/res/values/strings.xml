@@ -186,4 +186,8 @@
     <string name="conflict_automatic">Re-applies its own carrier settings by itself, so it can overwrite yours after a reboot. Tap to open app info.</string>
     <string name="conflict_manual">Changes carrier settings only when you use it. Tap to open app info.</string>
     <string name="diag_verdict_warnings">Nothing blocks 5G outright, but see the warnings below.</string>
+    <string name="diag_ims_stack">IMS stack: %1$s</string>
+    <string name="ims_stack_shannon">Shannon</string>
+    <string name="ims_stack_aosp">AOSP ImsStack (MediaTek)</string>
+    <string name="ims_stack_unknown">Unknown</string>
 </resources>

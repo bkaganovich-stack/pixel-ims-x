@@ -156,4 +156,8 @@
     <string name="conflict_automatic">会自行重新应用自己的运营商设置，因此重启后可能覆盖你的设置。点按可打开应用信息。</string>
     <string name="conflict_manual">仅在你使用时修改运营商设置。点按可打开应用信息。</string>
     <string name="diag_verdict_warnings">没有直接阻止 5G 的设置，但请查看下面的警告。</string>
+    <string name="diag_ims_stack">IMS 协议栈：%1$s</string>
+    <string name="ims_stack_shannon">Shannon</string>
+    <string name="ims_stack_aosp">AOSP ImsStack (MediaTek)</string>
+    <string name="ims_stack_unknown">未知</string>
 </resources>

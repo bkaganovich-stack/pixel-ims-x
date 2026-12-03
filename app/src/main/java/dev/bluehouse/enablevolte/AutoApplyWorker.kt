@@ -97,6 +97,7 @@ class AutoApplyWorker(
      * Throws if any write failed, so the run is retried and not marked as applied.
      */
     private suspend fun applySettings(repo: SettingsRepository): Int {
+        BootLog.append(applicationContext, WORKER_TAG, "IMS stack: ${ImsStackDetector.get(applicationContext)}")
         val subscriptions = CarrierModer(applicationContext).subscriptions
         if (subscriptions.isEmpty()) {
             BootLog.append(applicationContext, WORKER_TAG, "no active subscriptions")

@@ -156,4 +156,8 @@
   <string name="conflict_automatic">自動で独自のキャリア設定を再適用するため、再起動後にあなたの設定が上書きされることがあります。タップでアプリ情報を開きます。</string>
   <string name="conflict_manual">使用したときだけキャリア設定を変更します。タップでアプリ情報を開きます。</string>
   <string name="diag_verdict_warnings">5G を完全に妨げるものはありませんが、下の警告を確認してください。</string>
+  <string name="diag_ims_stack">IMS スタック: %1$s</string>
+  <string name="ims_stack_shannon">Shannon</string>
+  <string name="ims_stack_aosp">AOSP ImsStack (MediaTek)</string>
+  <string name="ims_stack_unknown">不明</string>
 </resources>
