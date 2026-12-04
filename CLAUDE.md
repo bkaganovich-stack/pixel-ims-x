@@ -38,7 +38,7 @@ This project requires a **patched android.jar** to compile successfully:
 The wrapper uses Gradle 8.13. Run it with JDK 21: Gradle 8.13 rejects Java 25, which recent Android Studio bundles.
 
 ### Testing
-JVM unit tests live in `app/src/test/` (13 suites, 104 tests as of 2.2.0) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification and the auto-apply failure notice. Run them with `./gradlew testDebugUnitTest`.
+JVM unit tests live in `app/src/test/` (16 suites, 128 tests as of 2.2.1) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset). Run them with `./gradlew testDebugUnitTest`.
 
 Telephony behaviour is still checked by hand on a device:
 - Installing the APK on a Tensor Pixel device
