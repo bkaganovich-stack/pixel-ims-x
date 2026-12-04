@@ -199,4 +199,5 @@
     <string name="foreign_settings_body">The settings saved for this slot were made for a different SIM card. Auto-apply leaves this SIM alone until you choose.</string>
     <string name="foreign_settings_apply">Apply them to this SIM</string>
     <string name="foreign_settings_start_fresh">Start fresh</string>
+    <string name="settings_not_accepted">%1$d setting(s) were not accepted by the system, see the log on the home screen</string>
 </resources>

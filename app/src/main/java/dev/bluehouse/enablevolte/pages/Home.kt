@@ -282,6 +282,7 @@ fun Home(navController: NavController) {
                             if (imported != null) {
                                 val result = moder.applyAllSettings(imported).get()
                                 if (!result.ok) failed++
+                                moder.reportApply(sim.slot, result)
                                 if (imported.persistentVoLTE && VERSION.SDK_INT >= VERSION_CODES.S &&
                                     !moder.setPersistentVoLTE(true, repo).get().ok
                                 ) {

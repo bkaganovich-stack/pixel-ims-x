@@ -246,6 +246,7 @@ fun Config(
         if (!moder.matchesSettings(saved)) {
             val result = moder.applyAllSettings(saved).get()
             Log.i(TAG, "restored pending settings from slot $storageSlot before reading: ok=${result.ok} ${result.error ?: ""}")
+            moder.reportApply(simSlotIndex, result)
         }
     }
 
@@ -262,6 +263,7 @@ fun Config(
                 if (settings != null) {
                     val result = moder.applyAllSettings(settings).get()
                     Log.i(TAG, "applied the other SIM's settings from slot $slot: ok=${result.ok} ${result.error ?: ""}")
+                    moder.reportApply(simSlotIndex, result)
                     if (settings.persistentVoLTE && VERSION.SDK_INT >= VERSION_CODES.S) {
                         moder.setPersistentVoLTE(true, repo).get()
                     }

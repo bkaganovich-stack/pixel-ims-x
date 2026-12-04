@@ -129,7 +129,9 @@ class AutoApplyWorker(
                 failures += "slot $slotIndex: ${result.error}"
                 continue
             }
-            BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: applied and verified")
+            applyResultLines(slotIndex, result.changed, result.mismatched).forEach {
+                BootLog.append(applicationContext, WORKER_TAG, it)
+            }
             applied++
             if (settings.voLTEEnabled || settings.voWiFiEnabled) logImsRegistration(moder, slotIndex)
         }

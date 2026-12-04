@@ -66,6 +66,12 @@ private const val COLUMN_ENHANCED_4G_MODE = "volte_vt_enabled"
 /** Subscription database column SubscriptionManager.CROSS_SIM_CALLING_ENABLED. */
 private const val COLUMN_CROSS_SIM_CALLING = "cross_sim_calling_enabled"
 
+/** How long [SubscriptionModer.applyAllSettings] waits for its write to read back, and how often it looks. */
+private const val VERIFY_TIMEOUT_MS = 5_000L
+private const val VERIFY_POLL_MS = 500L
+
+private const val APPLY_TAG = "PixelIMS:Apply"
+
 /** Values of [CarrierConfigManager.KEY_CARRIER_NR_AVAILABILITIES_INT_ARRAY]. */
 const val CARRIER_NR_AVAILABILITY_NSA = 1
 const val CARRIER_NR_AVAILABILITY_SA = 2
@@ -258,6 +264,27 @@ class SubscriptionModer(
         }
     }
 
+    /**
+     * For an [applyAllSettings] the user started: writes what changed and what did not take
+     * to the log on the home screen, and says so in a toast if any key did not take.
+     */
+    fun reportApply(
+        slot: Int,
+        result: BrokerResult,
+    ) {
+        if (!result.ok) return
+        applyResultLines(slot, result.changed, result.mismatched).forEach { BootLog.append(context, APPLY_TAG, it) }
+        if (result.mismatched.isEmpty()) return
+        Handler(Looper.getMainLooper()).post {
+            Toast
+                .makeText(
+                    context.applicationContext,
+                    context.getString(R.string.settings_not_accepted, result.mismatched.size),
+                    Toast.LENGTH_LONG,
+                ).show()
+        }
+    }
+
     private fun overrideConfig(bundle: Bundle?): Future<BrokerResult> =
         BrokerQueue.submit { writeConfigNow(bundle).also { toastIfFailed(it) } }
 
@@ -434,7 +461,24 @@ class SubscriptionModer(
         }
 
         return BrokerQueue.submit {
-            val result = writeConfigNow(bundle)
+            val wanted = bundle.toValueMap()
+            val before =
+                try {
+                    readConfig(wanted.keys)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "could not read the config before applying", e)
+                    null
+                }
+            var result = writeConfigNow(bundle)
+            if (result.ok) {
+                // Before the IMS reset, so the reset still follows the write directly and the
+                // registration check in AutoApplyWorker sees the drop it waits for.
+                result =
+                    result.copy(
+                        changed = before?.let { changedKeys(it, wanted) } ?: emptyList(),
+                        mismatched = verifyWrite(before ?: emptyMap(), wanted),
+                    )
+            }
             if (result.ok && Build.VERSION.SDK_INT >= VERSION_CODES.TIRAMISU && settings.crossSIMEnabled) {
                 // Never written as false here: a SIM the user left alone keeps whatever
                 // the system or the user chose for it.
@@ -455,6 +499,38 @@ class SubscriptionModer(
                 }
             }
             result
+        }
+    }
+
+    /** Live values of [keys] in this subscription's carrier config. */
+    private fun readConfig(keys: Collection<String>): Map<String, Any?> {
+        val loader = this.loadCachedInterface { carrierConfigLoader }
+        val config = loader.getConfigForSubIdWithFeature(subscriptionId, loader.defaultCarrierServicePackageName, "")
+        @Suppress("DEPRECATION")
+        return keys.associateWith { config.get(it) }
+    }
+
+    /**
+     * Reads the written keys back until they all match or [VERIFY_TIMEOUT_MS] has passed: the
+     * loader updates its config shortly after overrideConfig returns, not at once. Returns
+     * the keys that still differ. Never fails the write: a key the platform keeps refusing
+     * would otherwise make AutoApplyWorker retry forever. Runs on the [BrokerQueue] thread.
+     */
+    private fun verifyWrite(
+        before: Map<String, Any?>,
+        wanted: Map<String, Any?>,
+    ): List<KeyChange> {
+        val deadline = System.currentTimeMillis() + VERIFY_TIMEOUT_MS
+        while (true) {
+            val mismatched =
+                try {
+                    diffConfig(before, wanted, readConfig(wanted.keys))
+                } catch (e: Throwable) {
+                    Log.w(TAG, "could not read the config back, not verified", e)
+                    return emptyList()
+                }
+            if (mismatched.isEmpty() || System.currentTimeMillis() >= deadline) return mismatched
+            Thread.sleep(VERIFY_POLL_MS)
         }
     }
 

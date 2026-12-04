@@ -30,10 +30,17 @@ private const val INSTR_FLAG_NO_RESTART = 8
 
 private const val BROKER_TIMEOUT_MS = 20_000L
 
-/** Outcome of one carrier config write, as reported back by whoever performed it. */
+/**
+ * Outcome of one carrier config write, as reported back by whoever performed it.
+ * [changed] and [mismatched] are filled in by [SubscriptionModer.applyAllSettings] only:
+ * the keys the write changed, and the keys that did not read back as written. A mismatch
+ * leaves [ok] true, since retrying a write the platform rewrites would loop forever.
+ */
 data class BrokerResult(
     val ok: Boolean,
     val error: String? = null,
+    val changed: List<KeyChange> = emptyList(),
+    val mismatched: List<KeyChange> = emptyList(),
 ) {
     companion object {
         val OK = BrokerResult(true)
