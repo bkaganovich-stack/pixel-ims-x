@@ -53,7 +53,7 @@ Carrier not being listed on the table does not mean that this patch won't work f
 | Europe       | Italy (222)       | Ho. Mobile (10)    | Yes                   | X                                       | VoLTE works, VoWiFi Not              |
 | Europe       | Italy (222)       | Spusu (88)    | X                   | X                                       | No VoLTE, No VoWiFi              |
 
-## Pixel IMS X 2.1.0 features by model
+## Pixel IMS X 2.1.x features by model
 
 Results of the on-device checks for USSD over IMS, SMS over IMS and the default Wi-Fi calling mode. `?` means not checked yet. Please report results with the model, carrier and Android build.
 
@@ -65,4 +65,4 @@ Results of the on-device checks for USSD over IMS, SMS over IMS and the default 
 | Pixel Fold                    | Shannon         | ?             | ?            | ?                                  |       |
 | Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold / 9a | Shannon | ?   | ?            | ?                                  |       |
 | Pixel 10 / 10 Pro / 10 Pro XL / 10 Pro Fold  | Shannon | ?   | ?            | ?                                  |       |
-| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | ?             | ?            | ?                                  |       |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | O             | O            | O                                  | Pixel 11 Pro XL, `CP4A.261105.040.D1`. USSD: the answer arrives. SMS: sent over IMS, and the CS retry fires (on the test SIM the network rejected the SMS with RP cause 21 on both IMS and CS). Wi-Fi calling: "Wi-Fi preferred" is written, and a mode picked by hand in the SIM settings is kept. |

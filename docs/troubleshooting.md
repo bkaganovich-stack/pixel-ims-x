@@ -1,6 +1,6 @@
 # 트러블슛팅
 
-English version available [here](https://github.com/kyujin-cho/pixel-volte-patch/blob/main/docs/troubleshooting.en.md).
+English version available [here](troubleshooting.en.md).
 
 ## ~~~ 이후 VoLTE가 작동하지 않습니다.
 
