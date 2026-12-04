@@ -79,3 +79,12 @@ SIM binding, write verification and auto-apply notifications do not depend on th
 ### Video calling (ViLTE) codec table
 
 Checked on 2026-12-04 with `adb shell dumpsys carrier_config` on a Pixel 11 Pro XL (`CP4A.261105.040.D1`, AOSP ImsStack) with two SIMs (Partner IL and MTS), video calling on for both: the platform defaults already contain a video payload table (`imsvt.video_codec_capability_payload_types_bundle` = `{imsvt.h264_payload_type_int_array=[99, 100]}`), and neither carrier profile overrides it. A check for a missing table would therefore never fire on these carriers, so 2.2.0 ships none. Whether the IMS stack reads these keys at all was not checked (that needs a video call with a log).
+
+## Pixel IMS X 2.2.1: IMS reset rate limit by model
+
+On AOSP ImsStack, two IMS resets of one slot less than about a second apart break SMS over IMS until a reboot (`ImsSmsImpl.sendSms failed: mSmsTL is null`). Since 2.2.1 every reset waits until 2.2 s have passed since the previous one. A request made while a reset is waiting joins it. Columns: whether resets stayed at least 2.2 s apart (the `CarrierModer` log shows `waited` and `joined pending`), whether IMS re-registered afterwards, and whether `mSmsTL` stayed out of logcat. `?` means not checked yet. Please report results, ideally after sending an SMS.
+
+| Model                         | IMS stack       | Resets ≥ 2.2 s apart | IMS re-registers | No `mSmsTL` | Notes |
+| ----------------------------- | --------------- | -------------------- | ---------------- | ----------- | ----- |
+| Pixel 6 – 10 (all variants)   | Shannon         | ?                    | ?                | ?           | The SMS fault was only seen on ImsStack; here, check that switches still apply and that the reset after a tap comes within about 2.5 s. |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes                  | Yes              | Yes         | Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-04, eSIM (MTS RU) registered over Wi-Fi. VoLTE then VoNR 0.5 s later gave one reset. A switch followed by Restart IMS was spaced to 2.2 s (`waited 1173 ms`). Three quick Restart IMS taps gave two resets (`waited 2067 ms`, `joined pending`). Auto-apply after a reboot applied both SIMs, and MTS re-registered after 8 s. Not checked: sending SMS, the QS tiles, *Reset all settings*. |

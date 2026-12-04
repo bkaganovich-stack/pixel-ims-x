@@ -49,3 +49,12 @@ SIM 연동, 쓰기 확인, 자동 적용 알림은 IMS 스택과 관계없지만
 ### 영상 통화(ViLTE) 코덱 테이블
 
 2026-12-04, Pixel 11 Pro XL (`CP4A.261105.040.D1`, AOSP ImsStack), SIM 2개(Partner IL, MTS, 둘 다 영상 통화 켜짐)에서 `adb shell dumpsys carrier_config`로 확인: 플랫폼 기본값에 이미 영상 payload 테이블(`imsvt.video_codec_capability_payload_types_bundle` = `{imsvt.h264_payload_type_int_array=[99, 100]}`)이 있고, 두 통신사 프로필 모두 이를 덮어쓰지 않습니다. 따라서 테이블 누락 검사는 이 통신사들에서 경고를 내지 않으므로 2.2.0에는 포함하지 않았습니다. IMS 스택이 이 키를 실제로 읽는지는 확인하지 않았습니다(로그와 함께 영상 통화가 필요).
+
+## Pixel IMS X 2.2.1 IMS 재시작 간격 제한 – 모델별 확인 결과
+
+AOSP ImsStack에서는 한 슬롯의 IMS를 약 1초 이내에 두 번 재시작하면 재부팅 전까지 IMS를 통한 SMS가 동작하지 않습니다(`ImsSmsImpl.sendSms failed: mSmsTL is null`). 2.2.1부터는 모든 재시작이 이전 재시작 후 2.2초가 지날 때까지 기다리고, 대기 중인 재시작이 있으면 새 요청은 그 재시작에 합쳐집니다. 열: 재시작 간격이 2.2초 이상 유지되었는지(`CarrierModer` 로그의 `waited`, `joined pending`), 이후 IMS가 다시 등록되었는지, logcat에 `mSmsTL`이 나타나지 않았는지. `?` 는 아직 확인되지 않음을 뜻합니다. 가능하면 SMS를 보낸 뒤 결과를 알려 주세요.
+
+| 모델                          | IMS 스택        | 재시작 간격 ≥ 2.2초 | IMS 재등록 | `mSmsTL` 없음 | 비고 |
+| ----------------------------- | --------------- | ------------------- | ---------- | ------------- | ---- |
+| Pixel 6 – 10 (전 모델)        | Shannon         | ?                   | ?          | ?             | SMS 문제는 ImsStack에서만 확인됨. 이 모델에서는 스위치가 계속 적용되는지, 탭 후 재시작이 약 2.5초 안에 일어나는지 확인. |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | 예                  | 예         | 예            | Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-04, Wi-Fi로 등록된 eSIM(MTS RU). VoLTE 후 0.5초 뒤 VoNR: 재시작 1회. 스위치 직후 Restart IMS: 2.2초 간격(`waited 1173 ms`). Restart IMS 3회 연속: 재시작 2회(`waited 2067 ms`, `joined pending`). 재부팅 후 자동 적용: 두 SIM 모두 적용, MTS는 8초 후 재등록. 미확인: SMS 발송, 빠른 설정 타일, *Reset all settings*. |
