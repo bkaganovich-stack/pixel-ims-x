@@ -238,6 +238,7 @@ curl -L https://github.com/Reginer/aosp-android-jar/raw/main/android-36/android.
 * Разработка и поддержка форка: [@bkaganovich-stack](https://github.com/bkaganovich-stack)
 * Оригинальный Pixel IMS: [kyujin-cho/pixel-volte-patch](https://github.com/kyujin-cho/pixel-volte-patch/tree/main)
 * Исправление для Android 16 QPR2 Beta 3: [tdrkDev/pixel-volte-patch](https://github.com/tdrkDev/pixel-volte-patch)
+* Идеи функций 2.1.0 (определение IMS-стека, спутниковые SIM, Wi-Fi calling по умолчанию, USSD и SMS через IMS): [pixel-ims-apn-tuner (@4plashy-disprized)](https://github.com/4plashy-disprized/pixel-ims-apn-tuner)
 * Оригинальный Shizuku: [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)
 * Системный бэкенд: [Shizuku-Next (@rushiranpise)](https://github.com/rushiranpise/Shizuku-Next)
 * Каталоги: [awesome-shizuku](https://github.com/timschneeb/awesome-shizuku) и [ShizuStore](https://github.com/timschneeb/ShizuStore) ([@timschneeb](https://github.com/timschneeb))
