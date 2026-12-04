@@ -97,6 +97,9 @@ open class VoLTEConfigToggleQSTileService(
         val moder = this.moder ?: return
         val volteEnabled = this.volteEnabled ?: return
         moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, !volteEnabled)
+        // Not scheduleImsRestart: once the shade closes this process may be gone before a
+        // delayed restart fires. The reset is queued now; quick repeated taps are spaced
+        // out by the reset gate in SubscriptionModer.resetImsNow.
         moder.restartIMSRegistration()
         this.render(!volteEnabled)
     }
