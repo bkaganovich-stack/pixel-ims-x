@@ -286,10 +286,7 @@ class SubscriptionModer(
      * Queues work that is not an IMS reset. A reset already waiting in the queue runs before
      * it, so it must not absorb a reset requested after it; see [PendingImsResets].
      */
-    private fun <T> submitWork(task: () -> T): Future<T> {
-        pendingImsResets.invalidate(subscriptionId)
-        return BrokerQueue.submit(task)
-    }
+    private fun <T> submitWork(task: () -> T): Future<T> = pendingImsResets.queueWork(subscriptionId) { BrokerQueue.submit(task) }
 
     /** Shows a failed write to the user; the toggle they just flipped did not take effect. */
     private fun toastIfFailed(result: BrokerResult) {

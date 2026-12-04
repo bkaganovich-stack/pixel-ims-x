@@ -157,6 +157,41 @@ class PendingImsResetsTest {
     }
 
     @Test
+    fun queuedWorkDropsThePendingResetAndRunsInOrder() {
+        val queue = ManualQueue()
+        val runs = mutableListOf<String>()
+        val resets = PendingImsResets<String>()
+
+        resets.req(2, queue, "reset1", runs)
+        resets.queueWork(2) { queue.tasks.add { runs.add("write") } }
+        val after = resets.req(2, queue, "reset2", runs)
+        queue.runAll()
+
+        assertEquals(false, after.joined)
+        assertEquals(listOf("reset1", "write", "reset2"), runs)
+    }
+
+    @Test
+    fun aResetRequestedFromAnotherThreadCannotSlipBetweenInvalidateAndQueue() {
+        val queue = ManualQueue()
+        val runs = mutableListOf<String>()
+        val resets = PendingImsResets<String>()
+        var other: Thread? = null
+
+        resets.queueWork(2) {
+            // A coalescer firing now must wait until the write is queued.
+            other = Thread { resets.req(2, queue, "reset", runs) }.also { it.start() }
+            Thread.sleep(100)
+            queue.tasks.add { runs.add("write") }
+        }
+        other!!.join(2_000)
+        assertEquals(false, other!!.isAlive)
+        queue.runAll()
+
+        assertEquals(listOf("write", "reset"), runs)
+    }
+
+    @Test
     fun keysAreIndependent() {
         val queue = ManualQueue()
         val runs = mutableListOf<String>()

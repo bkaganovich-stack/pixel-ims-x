@@ -89,4 +89,18 @@ class PendingImsResets<F : Any> {
     fun invalidate(key: Int) {
         synchronized(pending) { pending.remove(key) }
     }
+
+    /**
+     * Queues other work for [key] through [enqueue] and drops the pending mark in one step.
+     * Done apart, a reset requested from another thread (the coalescer's) between the two
+     * would be registered ahead of the work and could then absorb the work's own reset.
+     */
+    fun <T> queueWork(
+        key: Int,
+        enqueue: () -> T,
+    ): T =
+        synchronized(pending) {
+            pending.remove(key)
+            enqueue()
+        }
 }
