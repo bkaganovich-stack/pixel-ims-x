@@ -109,14 +109,10 @@ class AutoApplyWorker(
 
         var applied = 0
         val failures = mutableListOf<String>()
-        for (subscription in subscriptions) {
-            val moder = SubscriptionModer(applicationContext, subscription.subscriptionId)
-            val slotIndex = subscription.simSlotIndex
-            val settings = repo.loadSlotSettings(slotIndex)
-            if (settings == null) {
-                BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: nothing saved, skipping")
-                continue
-            }
+        for (sim in resolveSims(applicationContext, repo, subscriptions)) {
+            val moder = SubscriptionModer(applicationContext, sim.subscriptionId)
+            val slotIndex = sim.slot
+            val settings = settingsFor(sim, repo) ?: continue
 
             ensurePersistentVoLTE(moder, settings, repo, slotIndex)?.let { failures += it }
 
@@ -139,6 +135,44 @@ class AutoApplyWorker(
         }
         if (failures.isNotEmpty()) throw IllegalStateException(failures.joinToString("; "))
         return applied
+    }
+
+    /**
+     * The saved settings that belong to [sim]'s card, or null to leave it alone. Adopts an
+     * unbound bucket (settings from before SIM binding) for the card on the way.
+     */
+    private fun settingsFor(
+        sim: ResolvedSim,
+        repo: SettingsRepository,
+    ): SubscriptionSettings? {
+        val slotIndex = sim.slot
+        val id = shortIdentity(sim.identity)
+        when (val decision = sim.decision) {
+            is BindingDecision.Apply -> {
+                val settings = repo.loadSlotSettings(decision.fromSlot) ?: return null
+                if (decision.adopt && sim.identity != null) {
+                    repo.bindSlot(decision.fromSlot, sim.identity)
+                    BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: SIM $id adopts the settings saved for this slot")
+                } else if (decision.fromSlot != slotIndex) {
+                    BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: SIM $id moved, using its settings saved in slot ${decision.fromSlot}")
+                }
+                return settings
+            }
+            is BindingDecision.UnknownSim -> {
+                if (decision.foreignSettings) {
+                    BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: new SIM ($id), not configured, skipping")
+                } else {
+                    BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: nothing saved, skipping")
+                }
+                return null
+            }
+            BindingDecision.NoIdentity -> {
+                BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: NoIdentity, SIM unreadable, using the settings saved for this slot")
+                return repo.loadSlotSettings(slotIndex).also {
+                    if (it == null) BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: nothing saved, skipping")
+                }
+            }
+        }
     }
 
     /**

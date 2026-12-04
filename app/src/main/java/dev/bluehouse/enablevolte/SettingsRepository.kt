@@ -10,8 +10,10 @@ import org.json.JSONObject
 
 /**
  * Persistent storage for per-SIM carrier configuration settings.
- * Settings are keyed by SIM slot index (0 or 1), which is stable across reboots
- * unlike subscription IDs that may change.
+ * Settings are kept in two buckets named after SIM slots (`slot_0_*`, `slot_1_*`). Since
+ * 2.2.0 each bucket also records a hash of the ICCID of the card it belongs to
+ * (`slot_N_sim`), and [decideBinding] hands a card the bucket with its own hash, so moving
+ * or replacing a SIM never applies one card's settings to another.
  */
 class SettingsRepository(private val context: Context) {
 
@@ -37,10 +39,6 @@ class SettingsRepository(private val context: Context) {
             1 -> true
             else -> null
         }
-
-        /** Missing or JSON null both mean "not managed". */
-        private fun JSONObject.optTriState(key: String): Boolean? =
-            if (has(key) && !isNull(key)) getBoolean(key) else null
 
         private fun optInBackupKey(simIdentity: String) = "optin_backup_$simIdentity"
 
@@ -139,14 +137,56 @@ class SettingsRepository(private val context: Context) {
         prefs.edit().remove(crossSimBackupKey(simIdentity)).apply()
     }
 
+    /**
+     * Bucket → hash of the card it belongs to, for every bucket holding settings. A null hash:
+     * saved before SIM binding (2.1.x or older, or just imported); the next card seen in that
+     * slot adopts it.
+     */
+    fun savedBindings(): Map<Int, String?> =
+        (0..1).filter { hasSettings(it) }.associateWith { prefs.getString(slotKey(it, "sim"), null) }
+
+    /** Tags bucket [slotIndex] as belonging to the card with [simIdentity]. */
+    fun bindSlot(
+        slotIndex: Int,
+        simIdentity: String,
+    ) {
+        prefs.edit().putString(slotKey(slotIndex, "sim"), simIdentity).apply()
+    }
+
+    /** Forgets which card every bucket belongs to; see [importFromJson]. */
+    fun clearBindings() {
+        prefs.edit().apply {
+            for (slotIndex in 0..1) remove(slotKey(slotIndex, "sim"))
+            apply()
+        }
+    }
+
+    /** Deletes everything saved in bucket [slotIndex], its binding included ("Start fresh"). */
+    fun clearSlot(slotIndex: Int) {
+        val prefix = slotKey(slotIndex, "")
+        prefs.edit().apply {
+            prefs.all.keys.filter { it.startsWith(prefix) }.forEach { remove(it) }
+            apply()
+        }
+    }
+
     /** Returns true if there are saved settings for the given SIM slot. */
     fun hasSettings(slotIndex: Int): Boolean =
         prefs.getBoolean(slotKey(slotIndex, "configured"), false)
 
-    /** Saves all carrier config settings for a SIM slot. */
-    fun saveSlotSettings(slotIndex: Int, settings: SubscriptionSettings) {
+    /**
+     * Saves all carrier config settings into bucket [slotIndex]. With [simIdentity] the bucket
+     * is also bound to that card; null leaves the binding as it is (ICCID unreadable, or a
+     * change to settings already bound).
+     */
+    fun saveSlotSettings(
+        slotIndex: Int,
+        settings: SubscriptionSettings,
+        simIdentity: String? = null,
+    ) {
         prefs.edit().apply {
             putBoolean(slotKey(slotIndex, "configured"), true)
+            if (simIdentity != null) putString(slotKey(slotIndex, "sim"), simIdentity)
             putBoolean(slotKey(slotIndex, "volte"), settings.voLTEEnabled)
             putBoolean(slotKey(slotIndex, "persistent_volte"), settings.persistentVoLTE)
             putBoolean(slotKey(slotIndex, "vonr"), settings.voNREnabled)
@@ -211,61 +251,88 @@ class SettingsRepository(private val context: Context) {
     /**
      * Exports all saved settings to a JSON string.
      * Settings are stored by slot index so they can be imported on a different device.
+     * The SIM binding is not exported: an ICCID is short and starts with a known prefix,
+     * so its hash could be brute-forced.
      */
-    fun exportToJson(): String {
-        val root = JSONObject()
-        root.put("version", EXPORT_VERSION)
-        root.put("app", "pixel-ims")
-        val slots = JSONArray()
-        for (slotIndex in 0..1) {
-            val settings = loadSlotSettings(slotIndex) ?: continue
-            val obj = JSONObject()
-            obj.put("slotIndex", slotIndex)
-            obj.put("voLTEEnabled", settings.voLTEEnabled)
-            obj.put("persistentVoLTE", settings.persistentVoLTE)
-            obj.put("voNREnabled", settings.voNREnabled)
-            obj.put("nrSAEnabled", settings.nrSAEnabled)
-            obj.put("crossSIMEnabled", settings.crossSIMEnabled)
-            obj.put("voWiFiEnabled", settings.voWiFiEnabled)
-            obj.put("voWiFiEnabledWhileRoaming", settings.voWiFiEnabledWhileRoaming)
-            obj.put("showIMSinSIMInfo", settings.showIMSinSIMInfo)
-            obj.put("allowAddingAPNs", settings.allowAddingAPNs)
-            obj.put("showVoWifiMode", settings.showVoWifiMode)
-            obj.put("showVoWifiRoamingMode", settings.showVoWifiRoamingMode)
-            obj.put("wfcSpnFormatIndex", settings.wfcSpnFormatIndex)
-            obj.put("showVoWifiIcon", settings.showVoWifiIcon)
-            obj.put("alwaysDataRATIcon", settings.alwaysDataRATIcon)
-            obj.put("supportWfcWifiOnly", settings.supportWfcWifiOnly)
-            obj.put("vtEnabled", settings.vtEnabled)
-            obj.put("ssOverUtEnabled", settings.ssOverUtEnabled)
-            obj.put("ssOverCDMAEnabled", settings.ssOverCDMAEnabled)
-            obj.put("show4GForLteEnabled", settings.show4GForLteEnabled)
-            obj.put("hideEnhancedDataIconEnabled", settings.hideEnhancedDataIconEnabled)
-            obj.put("is4GPlusEnabled", settings.is4GPlusEnabled)
-            obj.put("userAgent", settings.userAgent)
-            obj.put("preferWifiCallingByDefault", settings.preferWifiCallingByDefault)
-            obj.put("ussdOverIms", settings.ussdOverIms ?: JSONObject.NULL)
-            obj.put("smsOverIms", settings.smsOverIms ?: JSONObject.NULL)
-            slots.put(obj)
-        }
-        root.put("slots", slots)
-        return root.toString(2)
-    }
+    fun exportToJson(): String =
+        settingsToJson((0..1).mapNotNull { slot -> loadSlotSettings(slot)?.let { slot to it } }, EXPORT_VERSION)
 
     /**
-     * Imports settings from a JSON string previously exported by [exportToJson].
+     * Imports settings from a JSON string previously exported by [exportToJson], or by any
+     * Pixel IMS version back to 1.3.x. The whole file is parsed before anything is saved.
+     *
+     * The file carries no SIM binding, so both buckets are unbound afterwards: each card
+     * adopts the settings of the slot it sits in (the migration rule of [decideBinding]),
+     * which is how imports have always worked.
      * @throws JSONException if the JSON is malformed or missing required fields.
      */
     fun importFromJson(json: String) {
-        val root = JSONObject(json)
-        if (root.optString("app") != "pixel-ims") {
-            throw JSONException("Not a Pixel IMS settings file")
-        }
-        val slots = root.getJSONArray("slots")
-        for (i in 0 until slots.length()) {
-            val obj = slots.getJSONObject(i)
-            val slotIndex = obj.getInt("slotIndex")
-            val settings = SubscriptionSettings(
+        val slots = parseSettingsJson(json)
+        clearBindings()
+        for ((slotIndex, settings) in slots) saveSlotSettings(slotIndex, settings)
+    }
+}
+
+/** Serialises [slots] (bucket index → settings) in the export format. Pure, for tests. */
+fun settingsToJson(
+    slots: List<Pair<Int, SubscriptionSettings>>,
+    version: String,
+): String {
+    val root = JSONObject()
+    root.put("version", version)
+    root.put("app", "pixel-ims")
+    val array = JSONArray()
+    for ((slotIndex, settings) in slots) {
+        val obj = JSONObject()
+        obj.put("slotIndex", slotIndex)
+        obj.put("voLTEEnabled", settings.voLTEEnabled)
+        obj.put("persistentVoLTE", settings.persistentVoLTE)
+        obj.put("voNREnabled", settings.voNREnabled)
+        obj.put("nrSAEnabled", settings.nrSAEnabled)
+        obj.put("crossSIMEnabled", settings.crossSIMEnabled)
+        obj.put("voWiFiEnabled", settings.voWiFiEnabled)
+        obj.put("voWiFiEnabledWhileRoaming", settings.voWiFiEnabledWhileRoaming)
+        obj.put("showIMSinSIMInfo", settings.showIMSinSIMInfo)
+        obj.put("allowAddingAPNs", settings.allowAddingAPNs)
+        obj.put("showVoWifiMode", settings.showVoWifiMode)
+        obj.put("showVoWifiRoamingMode", settings.showVoWifiRoamingMode)
+        obj.put("wfcSpnFormatIndex", settings.wfcSpnFormatIndex)
+        obj.put("showVoWifiIcon", settings.showVoWifiIcon)
+        obj.put("alwaysDataRATIcon", settings.alwaysDataRATIcon)
+        obj.put("supportWfcWifiOnly", settings.supportWfcWifiOnly)
+        obj.put("vtEnabled", settings.vtEnabled)
+        obj.put("ssOverUtEnabled", settings.ssOverUtEnabled)
+        obj.put("ssOverCDMAEnabled", settings.ssOverCDMAEnabled)
+        obj.put("show4GForLteEnabled", settings.show4GForLteEnabled)
+        obj.put("hideEnhancedDataIconEnabled", settings.hideEnhancedDataIconEnabled)
+        obj.put("is4GPlusEnabled", settings.is4GPlusEnabled)
+        obj.put("userAgent", settings.userAgent)
+        obj.put("preferWifiCallingByDefault", settings.preferWifiCallingByDefault)
+        obj.put("ussdOverIms", settings.ussdOverIms ?: JSONObject.NULL)
+        obj.put("smsOverIms", settings.smsOverIms ?: JSONObject.NULL)
+        array.put(obj)
+    }
+    root.put("slots", array)
+    return root.toString(2)
+}
+
+/** Missing or JSON null both mean "not managed". */
+private fun JSONObject.optTriState(key: String): Boolean? = if (has(key) && !isNull(key)) getBoolean(key) else null
+
+/**
+ * Parses an exported settings file into bucket index → settings. Pure, for tests.
+ * @throws JSONException if the JSON is malformed, not ours, or missing required fields.
+ */
+fun parseSettingsJson(json: String): List<Pair<Int, SubscriptionSettings>> {
+    val root = JSONObject(json)
+    if (root.optString("app") != "pixel-ims") {
+        throw JSONException("Not a Pixel IMS settings file")
+    }
+    val slots = root.getJSONArray("slots")
+    return (0 until slots.length()).map { i ->
+        val obj = slots.getJSONObject(i)
+        obj.getInt("slotIndex") to
+            SubscriptionSettings(
                 voLTEEnabled = obj.getBoolean("voLTEEnabled"),
                 // optBoolean: files exported by <= 1.3.6 have no such key.
                 persistentVoLTE = obj.optBoolean("persistentVoLTE", false),
@@ -295,8 +362,6 @@ class SettingsRepository(private val context: Context) {
                 ussdOverIms = obj.optTriState("ussdOverIms"),
                 smsOverIms = obj.optTriState("smsOverIms"),
             )
-            saveSlotSettings(slotIndex, settings)
-        }
     }
 }
 

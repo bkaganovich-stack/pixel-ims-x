@@ -165,4 +165,8 @@
   <string name="ussd_over_ims">IMS 経由の USSD (4G / Wi-Fi、3G にフォールバック)</string>
   <string name="sms_over_ims">IMS 経由の SMS (失敗時は CS で再送)</string>
   <string name="may_have_no_effect_on_device">この端末では効果がない場合があります。</string>
+  <string name="foreign_settings_title">保存された設定は別の SIM のものです</string>
+  <string name="foreign_settings_body">このスロットに保存された設定は別の SIM カード用です。選択するまで、自動適用はこの SIM を変更しません。</string>
+  <string name="foreign_settings_apply">この SIM に適用</string>
+  <string name="foreign_settings_start_fresh">最初から設定</string>
 </resources>

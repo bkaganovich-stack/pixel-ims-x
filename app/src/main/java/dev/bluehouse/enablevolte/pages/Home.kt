@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
+import dev.bluehouse.enablevolte.BindingDecision
 import dev.bluehouse.enablevolte.BootLog
 import dev.bluehouse.enablevolte.BuildConfig
 import dev.bluehouse.enablevolte.CarrierModer
@@ -62,6 +63,7 @@ import dev.bluehouse.enablevolte.getLatestAppVersion
 import dev.bluehouse.enablevolte.migration.LegacyMigration
 import dev.bluehouse.enablevolte.parseReleaseTag
 import dev.bluehouse.enablevolte.releaseUrl
+import dev.bluehouse.enablevolte.resolveSims
 import dev.bluehouse.enablevolte.uniqueName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -164,11 +166,13 @@ fun Home(navController: NavController) {
     //    and persists it to SharedPreferences so exportToJson() is always up-to-date.
     //    Must be called on a background thread (Shizuku IPC).
     fun saveAllSubscriptionSettings() {
-        for (subscription in subscriptions) {
+        for (sim in resolveSims(context, repo, subscriptions)) {
             try {
-                val moder = SubscriptionModer(context, subscription.subscriptionId)
-                val slot = try { moder.simSlotIndex } catch (e: Exception) { -1 }
-                if (slot < 0) continue
+                // Its slot still holds another card's settings, which the snapshot would overwrite.
+                if (sim.awaitsChoice) continue
+                val moder = SubscriptionModer(context, sim.subscriptionId)
+                if (sim.slot < 0) continue
+                val slot = sim.storageSlot
                 // App-side choices with no single carrier config key behind them: keep what was saved.
                 val saved = repo.loadSlotSettings(slot)
                 repo.saveSlotSettings(
@@ -206,10 +210,11 @@ fun Home(navController: NavController) {
                         ussdOverIms = saved?.ussdOverIms,
                         smsOverIms = saved?.smsOverIms,
                     ),
+                    sim.identity,
                 )
-                Log.d(TAG, "Saved settings for slot $slot (subId=${subscription.subscriptionId})")
+                Log.d(TAG, "Saved settings for slot $slot (subId=${sim.subscriptionId})")
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to save settings for sub ${subscription.subscriptionId}", e)
+                Log.w(TAG, "Failed to save settings for sub ${sim.subscriptionId}", e)
             }
         }
     }
@@ -264,11 +269,16 @@ fun Home(navController: NavController) {
                 // write so the toast reports what actually happened.
                 var failed = 0
                 withContext(Dispatchers.IO) {
-                    for (subscription in subscriptions) {
+                    // The import left every slot unbound, so each card adopts its slot's settings.
+                    for (sim in resolveSims(context, repo, subscriptions)) {
                         try {
-                            val moder = SubscriptionModer(context, subscription.subscriptionId)
-                            val slot = try { moder.simSlotIndex } catch (e: Exception) { -1 }
-                            val imported = if (slot >= 0) repo.loadSlotSettings(slot) else null
+                            val moder = SubscriptionModer(context, sim.subscriptionId)
+                            val slot = sim.storageSlot
+                            val imported = if (sim.slot >= 0 && !sim.awaitsChoice) repo.loadSlotSettings(slot) else null
+                            val decision = sim.decision
+                            if (imported != null && decision is BindingDecision.Apply && decision.adopt && sim.identity != null) {
+                                repo.bindSlot(slot, sim.identity)
+                            }
                             if (imported != null) {
                                 val result = moder.applyAllSettings(imported).get()
                                 if (!result.ok) failed++
@@ -281,7 +291,7 @@ fun Home(navController: NavController) {
                             }
                         } catch (e: Exception) {
                             failed++
-                            Log.w(TAG, "Failed to apply settings for sub ${subscription.subscriptionId}", e)
+                            Log.w(TAG, "Failed to apply settings for sub ${sim.subscriptionId}", e)
                         }
                     }
                 }

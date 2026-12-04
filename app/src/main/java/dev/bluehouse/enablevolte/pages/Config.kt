@@ -8,11 +8,17 @@ import android.os.Build.VERSION_CODES
 import android.telephony.CarrierConfigManager
 import android.util.Log
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import dev.bluehouse.enablevolte.BindingDecision
 import dev.bluehouse.enablevolte.CarrierModer
 import dev.bluehouse.enablevolte.ImsStack
 import dev.bluehouse.enablevolte.ImsStackDetector
@@ -46,6 +53,7 @@ import dev.bluehouse.enablevolte.components.UserAgentPropertyView
 import dev.bluehouse.enablevolte.configDiagnosticsRoute
 import dev.bluehouse.enablevolte.configDumpRoute
 import dev.bluehouse.enablevolte.configEditRoute
+import dev.bluehouse.enablevolte.resolveSim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,6 +110,12 @@ fun Config(
     val isShannon = remember { ImsStackDetector.get(context) == ImsStack.SHANNON }
     var loading by rememberSaveable { mutableStateOf(true) }
     var simSlotIndex by rememberSaveable { mutableIntStateOf(-1) }
+
+    // SIM binding: the bucket this card's settings live in (not always its slot), the card's
+    // identity hash, and whether the bucket holds another card's settings awaiting a choice.
+    var storageSlot by rememberSaveable { mutableIntStateOf(-1) }
+    var simIdentity by rememberSaveable { mutableStateOf<String?>(null) }
+    var awaitsChoice by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // ── Save current UI state to SharedPreferences ────────────────────────────
@@ -136,8 +150,28 @@ fun Config(
             )
 
     fun saveCurrentSettings() {
-        if (simSlotIndex < 0) return
-        repo.saveSlotSettings(simSlotIndex, currentSettings())
+        // Never overwrite another card's settings before the user has picked an option.
+        if (storageSlot < 0 || awaitsChoice) return
+        repo.saveSlotSettings(storageSlot, currentSettings(), simIdentity)
+    }
+
+    /** Works out which saved settings belong to this card; adopts unbound ones. Shizuku IPC. */
+    fun resolveBinding() {
+        simSlotIndex = try { moder.simSlotIndex } catch (e: Exception) { -1 }
+        val sim = if (simSlotIndex >= 0) resolveSim(context, repo, subId) else null
+        if (sim == null) {
+            storageSlot = simSlotIndex
+            simIdentity = null
+            awaitsChoice = false
+            return
+        }
+        storageSlot = sim.storageSlot
+        simIdentity = sim.identity
+        awaitsChoice = sim.awaitsChoice
+        val decision = sim.decision
+        if (decision is BindingDecision.Apply && decision.adopt && sim.identity != null) {
+            repo.bindSlot(decision.fromSlot, sim.identity)
+        }
     }
 
     // Must be declared before the launcher lambdas that reference it.
@@ -145,7 +179,7 @@ fun Config(
         Log.d(TAG, "loadFlags")
         simSlotIndex = try { moder.simSlotIndex } catch (e: Exception) { -1 }
         // App-side choices with no single carrier config key behind them: keep what was saved.
-        val saved = if (simSlotIndex >= 0) repo.loadSlotSettings(simSlotIndex) else null
+        val saved = if (storageSlot >= 0 && !awaitsChoice) repo.loadSlotSettings(storageSlot) else null
         preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true
         ussdOverIms = saved?.ussdOverIms
         smsOverIms = saved?.smsOverIms
@@ -207,11 +241,48 @@ fun Config(
     // defaults — and auto-apply would then faithfully "restore" those. Put them back first.
     fun restorePendingSettings() {
         if (!repo.autoApplyEnabled || !repo.needsApply()) return
-        val slot = try { moder.simSlotIndex } catch (e: Exception) { return }
-        val saved = repo.loadSlotSettings(slot) ?: return
+        if (storageSlot < 0 || awaitsChoice) return
+        val saved = repo.loadSlotSettings(storageSlot) ?: return
         if (!moder.matchesSettings(saved)) {
             val result = moder.applyAllSettings(saved).get()
-            Log.i(TAG, "restored pending settings for slot $slot before reading: ok=${result.ok} ${result.error ?: ""}")
+            Log.i(TAG, "restored pending settings from slot $storageSlot before reading: ok=${result.ok} ${result.error ?: ""}")
+        }
+    }
+
+    /** "Apply them to this SIM": the other card's settings become this card's. */
+    fun takeOverSettings() {
+        val slot = storageSlot
+        val identity = simIdentity ?: return
+        scope.launch {
+            loading = true
+            withContext(Dispatchers.IO) {
+                val settings = repo.loadSlotSettings(slot)
+                repo.bindSlot(slot, identity)
+                awaitsChoice = false
+                if (settings != null) {
+                    val result = moder.applyAllSettings(settings).get()
+                    Log.i(TAG, "applied the other SIM's settings from slot $slot: ok=${result.ok} ${result.error ?: ""}")
+                    if (settings.persistentVoLTE && VERSION.SDK_INT >= VERSION_CODES.S) {
+                        moder.setPersistentVoLTE(true, repo).get()
+                    }
+                }
+                loadFlags()
+            }
+            loading = false
+        }
+    }
+
+    /** "Start fresh": forget the other card's settings and start from this card's own config. */
+    fun startFresh() {
+        val slot = storageSlot
+        scope.launch {
+            loading = true
+            withContext(Dispatchers.IO) {
+                repo.clearSlot(slot)
+                awaitsChoice = false
+                loadFlags()
+            }
+            loading = false
         }
     }
 
@@ -221,6 +292,7 @@ fun Config(
                 configurable =
                     try {
                         withContext(Dispatchers.IO) {
+                            resolveBinding()
                             restorePendingSettings()
                             loadFlags()
                             loading = false
@@ -243,6 +315,10 @@ fun Config(
 
     if (loading) {
         InfiniteLoadingDialog()
+    } else if (awaitsChoice) {
+        Column(modifier = Modifier.padding(Dp(16f))) {
+            ForeignSettingsBanner(onTakeOver = { takeOverSettings() }, onStartFresh = { startFresh() })
+        }
     } else {
         Column(modifier = Modifier.padding(Dp(16f)).verticalScroll(scrollState)) {
             ClickablePropertyView(
@@ -742,9 +818,9 @@ fun Config(
                 scope.launch {
                     withContext(Dispatchers.IO) {
                         // Back to "not managed", or auto-apply would write these keys again.
-                        if (simSlotIndex >= 0) {
-                            repo.loadSlotSettings(simSlotIndex)?.let {
-                                repo.saveSlotSettings(simSlotIndex, it.copy(ussdOverIms = null, smsOverIms = null))
+                        if (storageSlot >= 0) {
+                            repo.loadSlotSettings(storageSlot)?.let {
+                                repo.saveSlotSettings(storageSlot, it.copy(ussdOverIms = null, smsOverIms = null))
                             }
                         }
                         // Wait for all three: re-reading earlier would show the old values.
@@ -772,6 +848,34 @@ fun Config(
                 value = "",
             ) {
                 moder.restartIMSRegistration()
+            }
+        }
+    }
+}
+
+/** Shown instead of the switches while this card's slot holds another card's settings. */
+@Suppress("ktlint:standard:function-naming")
+@Composable
+private fun ForeignSettingsBanner(
+    onTakeOver: () -> Unit,
+    onStartFresh: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(top = Dp(12f)),
+    ) {
+        Column(modifier = Modifier.padding(Dp(16f))) {
+            Text(text = stringResource(R.string.foreign_settings_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(R.string.foreign_settings_body),
+                fontSize = 14.sp,
+                modifier = Modifier.padding(top = Dp(8f)),
+            )
+            Row(modifier = Modifier.padding(top = Dp(12f))) {
+                Button(onClick = onTakeOver) { Text(stringResource(R.string.foreign_settings_apply)) }
+                TextButton(onClick = onStartFresh, modifier = Modifier.padding(start = Dp(8f))) {
+                    Text(stringResource(R.string.foreign_settings_start_fresh))
+                }
             }
         }
     }

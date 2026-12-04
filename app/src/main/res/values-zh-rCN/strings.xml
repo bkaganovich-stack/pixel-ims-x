@@ -165,4 +165,8 @@
     <string name="ussd_over_ims">通过 IMS 发送 USSD（4G / WLAN，可回退到 3G）</string>
     <string name="sms_over_ims">通过 IMS 发送短信（失败时经 CS 重试）</string>
     <string name="may_have_no_effect_on_device">在此设备上可能不起作用。</string>
+    <string name="foreign_settings_title">已保存的设置属于另一张 SIM 卡</string>
+    <string name="foreign_settings_body">此卡槽中保存的设置是为另一张 SIM 卡创建的。在您做出选择之前，自动应用不会更改这张 SIM 卡。</string>
+    <string name="foreign_settings_apply">应用到这张 SIM 卡</string>
+    <string name="foreign_settings_start_fresh">重新开始</string>
 </resources>

@@ -717,6 +717,18 @@ class SubscriptionModer(
     }
 
     /**
+     * Like [simIdentity], or null when the ICCID cannot be read or the subscription is not
+     * active. Used for SIM binding, which falls back to the slot rather than failing.
+     */
+    internal fun simIdentityOrNull(): String? =
+        try {
+            simIdentity()
+        } catch (e: Throwable) {
+            Log.w(TAG, "SIM identity unavailable for subId $subscriptionId", e)
+            null
+        }
+
+    /**
      * Turns persistent VoLTE on or off for this SIM.
      *
      * On: remembers the SIM's original opt-in and "4G calling" values (once, per ICCID),

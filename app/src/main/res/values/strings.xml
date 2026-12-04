@@ -195,4 +195,8 @@
     <string name="ussd_over_ims">USSD over IMS (4G / Wi-Fi, 3G fallback)</string>
     <string name="sms_over_ims">SMS over IMS (CS retry on failure)</string>
     <string name="may_have_no_effect_on_device">May have no effect on this device.</string>
+    <string name="foreign_settings_title">Saved settings belong to another SIM</string>
+    <string name="foreign_settings_body">The settings saved for this slot were made for a different SIM card. Auto-apply leaves this SIM alone until you choose.</string>
+    <string name="foreign_settings_apply">Apply them to this SIM</string>
+    <string name="foreign_settings_start_fresh">Start fresh</string>
 </resources>
