@@ -21,7 +21,7 @@ class SettingsRepository(private val context: Context) {
         private const val KEY_LAST_APPLIED_BOOT_ID = "last_applied_boot_id"
         private const val KEY_LAST_APPLIED_AT = "last_applied_at"
         private const val KEY_LAST_APPLIED_FINGERPRINT = "last_applied_fingerprint"
-        private const val EXPORT_VERSION = "1.3.7"
+        private const val EXPORT_VERSION = "2.1.0"
 
         private fun slotKey(slotIndex: Int, key: String) = "slot_${slotIndex}_$key"
 
