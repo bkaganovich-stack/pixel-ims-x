@@ -74,7 +74,7 @@ SIM binding, write verification and auto-apply notifications do not depend on th
 | Model                         | IMS stack       | ICCID readable (SIM binding) | eSIM ICCID readable | Notes |
 | ----------------------------- | --------------- | ---------------------------- | ------------------- | ----- |
 | Pixel 6 – 10 (all variants)   | Shannon         | ?                            | ?                   |       |
-| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | ?                            | ?                   | To be filled in after the 2.2.0 device check. |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes                          | Yes                 | Pixel 11 Pro XL, `CP4A.261105.040.D1`, 2026-12-04: physical SIM (Partner IL) and eSIM (MTS RU), recognised across reboots. |
 
 ### Video calling (ViLTE) codec table
 

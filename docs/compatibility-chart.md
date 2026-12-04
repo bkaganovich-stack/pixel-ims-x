@@ -44,7 +44,7 @@ SIM 연동, 쓰기 확인, 자동 적용 알림은 IMS 스택과 관계없지만
 | 모델                          | IMS 스택        | ICCID 읽기 (SIM 연동) | eSIM ICCID 읽기 | 비고 |
 | ----------------------------- | --------------- | --------------------- | --------------- | ---- |
 | Pixel 6 – 10 (전 모델)        | Shannon         | ?                     | ?               |      |
-| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | ?                     | ?               | 2.2.0 기기 확인 후 기입 예정. |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | 예                    | 예              | Pixel 11 Pro XL, `CP4A.261105.040.D1`, 2026-12-04: 물리 SIM(Partner IL)과 eSIM(MTS RU), 재부팅 후에도 인식됨. |
 
 ### 영상 통화(ViLTE) 코덱 테이블
 
