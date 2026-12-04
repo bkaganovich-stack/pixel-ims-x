@@ -253,9 +253,11 @@ class SubscriptionModer(
     /**
      * The only place that calls ITelephony.resetIms. Waits first, on the [BrokerQueue]
      * thread, for as long as [resetWaitMs] says (at most [MIN_IMS_RESET_INTERVAL_MS]), so no
-     * path can reset a slot twice in quick succession. Returns how long it waited.
+     * path can reset a slot twice in quick succession. [beforeReset] runs after the wait,
+     * right before the reset. Returns the part of the wait caused by an earlier reset (not the
+     * short settle after a config write), for the boot log.
      */
-    private fun resetImsNow(): Long {
+    private fun resetImsNow(beforeReset: () -> Unit = {}): Long {
         val telephony = this.loadCachedInterface { telephony }
         val sub = this.loadCachedInterface { sub }
         val slot = sub.getSlotIndex(this.subscriptionId)
@@ -266,11 +268,15 @@ class SubscriptionModer(
             } catch (e: Throwable) {
                 null
             }
-        val wait = resetWaitMs(SystemClock.elapsedRealtime(), ImsResetTracker.state(slot, subscriptionId, stored))
+        val state = ImsResetTracker.state(slot, subscriptionId, stored)
+        val start = SystemClock.elapsedRealtime()
+        val wait = resetWaitMs(start, state)
+        val waitForReset = resetWaitMs(start, state.copy(lastConfigWriteElapsed = null))
         if (wait > 0) {
             Log.i(TAG, "resetIms slot=$slot waited $wait ms")
             Thread.sleep(wait)
         }
+        beforeReset()
         telephony.resetIms(slot)
         val now = SystemClock.elapsedRealtime()
         ImsResetTracker.noteReset(slot, now)
@@ -279,7 +285,7 @@ class SubscriptionModer(
         } catch (e: Throwable) {
             Log.w(TAG, "could not save the IMS reset time", e)
         }
-        return wait
+        return waitForReset
     }
 
     /**
@@ -440,11 +446,14 @@ class SubscriptionModer(
         val request =
             pendingImsResets.request(subscriptionId) { started ->
                 BrokerQueue.submit {
-                    started()
+                    // Requests made while this reset waits out the gate join it; only once
+                    // it is about to reset does a new request queue another.
                     try {
-                        resetImsNow()
+                        resetImsNow(beforeReset = started)
                     } catch (e: Throwable) {
                         Log.e(TAG, "resetIms failed", e)
+                    } finally {
+                        started()
                     }
                     Unit
                 }

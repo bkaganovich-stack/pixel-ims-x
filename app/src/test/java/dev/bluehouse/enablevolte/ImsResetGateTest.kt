@@ -47,6 +47,14 @@ class ImsResetGateTest {
     }
 
     @Test
+    fun theSettleWaitAloneIsNotAnIntervalWait() {
+        // Auto-apply: reset ~40 ms after its own write, no earlier reset in this boot.
+        val state = ImsResetState(null, t0)
+        assertEquals(260, resetWaitMs(t0 + 40, state))
+        assertEquals(0, resetWaitMs(t0 + 40, state.copy(lastConfigWriteElapsed = null)))
+    }
+
+    @Test
     fun neverNegative() {
         assertEquals(0, resetWaitMs(t0 + 60_000, ImsResetState(t0, t0)))
     }

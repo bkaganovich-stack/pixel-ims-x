@@ -151,7 +151,7 @@ class AutoApplyWorker(
                 BootLog.append(applicationContext, WORKER_TAG, it)
             }
             if (result.resetWaitMs > 0) {
-                BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: IMS reset waited ${result.resetWaitMs} ms (reset rate limit)")
+                BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: IMS reset waited ${result.resetWaitMs} ms after an earlier reset (reset rate limit)")
             }
             notAccepted += result.mismatched.size
             applied++

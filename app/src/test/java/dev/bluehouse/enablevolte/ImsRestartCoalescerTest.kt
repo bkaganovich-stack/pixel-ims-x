@@ -192,6 +192,41 @@ class PendingImsResetsTest {
     }
 
     @Test
+    fun requestsWhileTheResetWaitsJoinItUntilItCallsStarted() {
+        val resets = PendingImsResets<String>()
+        var started: () -> Unit = {}
+
+        // The queued reset has begun and is waiting out the gate, not yet started().
+        resets.request(2) { s ->
+            started = s
+            "reset1"
+        }
+        val during = resets.request(2) { "reset2" }
+        started()
+        val after = resets.request(2) { "reset3" }
+        started()
+
+        assertEquals(ResetRequest("reset1", joined = true), during)
+        assertEquals(ResetRequest("reset3", joined = false), after)
+    }
+
+    @Test
+    fun startedTwiceDoesNotDropANewerReset() {
+        val resets = PendingImsResets<String>()
+        var first: () -> Unit = {}
+        resets.request(2) { s ->
+            first = s
+            "reset1"
+        }
+        first()
+        resets.request(2) { "reset2" }
+        // reset1's finally block calls started() again.
+        first()
+
+        assertEquals(ResetRequest("reset2", joined = true), resets.request(2) { "reset3" })
+    }
+
+    @Test
     fun keysAreIndependent() {
         val queue = ManualQueue()
         val runs = mutableListOf<String>()
