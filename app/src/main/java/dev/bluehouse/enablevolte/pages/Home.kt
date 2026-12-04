@@ -108,6 +108,8 @@ fun Home(navController: NavController) {
         if (event == Lifecycle.Event.ON_RESUME) {
             legacy = LegacyMigration.detect(context)
             legacyVersion = LegacyMigration.legacyVersion(context)
+            // Auto-apply runs in the background while this screen stays alive; show what it wrote.
+            bootLogText = BootLog.readNewestFirst(context)
         }
     }
 
