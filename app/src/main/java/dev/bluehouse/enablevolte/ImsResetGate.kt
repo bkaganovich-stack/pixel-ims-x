@@ -50,3 +50,63 @@ fun resetWaitMs(
         )
     return wait.coerceIn(0, MIN_IMS_RESET_INTERVAL_MS)
 }
+
+/**
+ * How far two [SettingsRepository.currentBootId] reads within one boot can differ: the id is
+ * wall clock minus uptime rounded to seconds, so it can step by one at a second boundary or
+ * after an NTP adjustment. Two different boots are minutes apart at the very least.
+ */
+const val BOOT_ID_TOLERANCE_S = 2L
+
+/**
+ * The last reset time saved by an earlier process, if it was saved during this boot.
+ * Anything from another boot is meaningless here: elapsedRealtime restarts from zero.
+ */
+fun storedResetForThisBoot(
+    storedElapsed: Long?,
+    storedBootId: Long?,
+    currentBootId: Long,
+): Long? {
+    if (storedElapsed == null || storedBootId == null) return null
+    return if (kotlin.math.abs(storedBootId - currentBootId) <= BOOT_ID_TOLERANCE_S) storedElapsed else null
+}
+
+/**
+ * When IMS was last reset per slot and carrier config last written per subscription, in
+ * this process. The reset time is also saved in [SettingsRepository] by the caller, because
+ * [CarrierConfigReceiver] or [AutoApplyWorker] can start a fresh process right after a reset
+ * in the old one; [state] merges that saved value in.
+ */
+object ImsResetTracker {
+    private val lock = Any()
+    private val lastResetBySlot = HashMap<Int, Long>()
+    private val lastWriteBySub = HashMap<Int, Long>()
+
+    fun noteConfigWrite(
+        subId: Int,
+        elapsed: Long,
+    ) {
+        synchronized(lock) { lastWriteBySub[subId] = elapsed }
+    }
+
+    fun noteReset(
+        slot: Int,
+        elapsed: Long,
+    ) {
+        synchronized(lock) { lastResetBySlot[slot] = elapsed }
+    }
+
+    /** [storedReset] is the saved time already checked with [storedResetForThisBoot]. */
+    fun state(
+        slot: Int,
+        subId: Int,
+        storedReset: Long?,
+    ): ImsResetState =
+        synchronized(lock) {
+            val inMemory = lastResetBySlot[slot]
+            ImsResetState(
+                lastResetElapsed = listOfNotNull(inMemory, storedReset).maxOrNull(),
+                lastConfigWriteElapsed = lastWriteBySub[subId],
+            )
+        }
+}
