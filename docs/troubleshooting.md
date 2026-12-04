@@ -18,3 +18,11 @@ English version available [here](troubleshooting.en.md).
 3. 1과 2를 완료했다면 재부팅합니다.
 4. Pixel IMS를 실행 후, SIM 탭으로 이동하여 "모든 설정 초기화" 를 클릭합니다.
 5. 기존의 방법대로 VoLTE 활성화를 다시 시도합니다.
+
+## "New SIM in slot N is not configured" 알림 (2.2.0 이상)
+
+해당 슬롯에 저장된 설정은 다른 SIM 카드의 것이므로, 자동 적용은 새 SIM을 변경하지 않았습니다. SIM 탭을 열거나 알림을 눌러 **Apply them to this SIM**(저장된 설정을 이 SIM에 적용) 또는 **Start fresh**(설정을 지우고 새로 설정)를 선택하세요. 슬롯 사이에서 카드만 바꾼 경우에는 알림이 표시되지 않으며, 각 카드는 자신의 설정을 유지합니다.
+
+## 로그에 "key(s) did not take" 표시 (2.2.0 이상)
+
+Pixel IMS X는 적용 후 설정을 다시 읽어 확인합니다. 여기에 표시된 키는 시스템이나 통신사 앱이 다른 값으로 덮어쓴 것이며, 나머지 설정은 적용된 상태이고 쓰기를 반복하지 않습니다. SIM 탭에서 **Reset all settings**를 누르고 재부팅한 뒤 기능을 다시 켜 보세요. 계속 적용되지 않는 키가 있으면 로그 줄과 기종, 통신사를 함께 알려 주세요.

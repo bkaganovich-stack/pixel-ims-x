@@ -66,3 +66,16 @@ Results of the on-device checks for USSD over IMS, SMS over IMS and the default 
 | Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold / 9a | Shannon | ?   | ?            | ?                                  |       |
 | Pixel 10 / 10 Pro / 10 Pro XL / 10 Pro Fold  | Shannon | ?   | ?            | ?                                  |       |
 | Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | O             | O            | O                                  | Pixel 11 Pro XL, `CP4A.261105.040.D1`. USSD: the answer arrives. SMS: sent over IMS, and the CS retry fires (on the test SIM the network rejected the SMS with RP cause 21 on both IMS and CS). Wi-Fi calling: "Wi-Fi preferred" is written, and a mode picked by hand in the SIM settings is kept. |
+
+## Pixel IMS X 2.2.0 features by model
+
+SIM binding, write verification and auto-apply notifications do not depend on the IMS stack, but SIM binding needs the ICCID to be readable through Shizuku; if it is not, the log says `NoIdentity` and the app falls back to the 2.1.x behaviour. `?` means not checked yet.
+
+| Model                         | IMS stack       | ICCID readable (SIM binding) | eSIM ICCID readable | Notes |
+| ----------------------------- | --------------- | ---------------------------- | ------------------- | ----- |
+| Pixel 6 – 10 (all variants)   | Shannon         | ?                            | ?                   |       |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | ?                            | ?                   | To be filled in after the 2.2.0 device check. |
+
+### Video calling (ViLTE) codec table
+
+Checked on 2026-12-04 with `adb shell dumpsys carrier_config` on a Pixel 11 Pro XL (`CP4A.261105.040.D1`, AOSP ImsStack) with two SIMs (Partner IL and MTS), video calling on for both: the platform defaults already contain a video payload table (`imsvt.video_codec_capability_payload_types_bundle` = `{imsvt.h264_payload_type_int_array=[99, 100]}`), and neither carrier profile overrides it. A check for a missing table would therefore never fire on these carriers, so 2.2.0 ships none. Whether the IMS stack reads these keys at all was not checked (that needs a video call with a log).
