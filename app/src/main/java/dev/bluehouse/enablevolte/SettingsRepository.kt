@@ -23,6 +23,8 @@ class SettingsRepository(private val context: Context) {
         private const val KEY_LAST_APPLIED_BOOT_ID = "last_applied_boot_id"
         private const val KEY_LAST_APPLIED_AT = "last_applied_at"
         private const val KEY_LAST_APPLIED_FINGERPRINT = "last_applied_fingerprint"
+        private const val KEY_FAILURE_NOTIFIED_BOOT_ID = "failure_notified_boot_id"
+        private const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
         private val EXPORT_VERSION = BuildConfig.VERSION_NAME
 
         private fun slotKey(slotIndex: Int, key: String) = "slot_${slotIndex}_$key"
@@ -84,6 +86,16 @@ class SettingsRepository(private val context: Context) {
     var lastAppliedFingerprint: String
         get() = prefs.getString(KEY_LAST_APPLIED_FINGERPRINT, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_APPLIED_FINGERPRINT, value).apply()
+
+    /** Boot session in which a failed auto-apply was last notified, or 0; see [shouldNotifyFailure]. */
+    var failureNotifiedBootId: Long
+        get() = prefs.getLong(KEY_FAILURE_NOTIFIED_BOOT_ID, 0)
+        set(value) = prefs.edit().putLong(KEY_FAILURE_NOTIFIED_BOOT_ID, value).apply()
+
+    /** Whether the notification permission prompt was shown once already. */
+    var notificationPermissionAsked: Boolean
+        get() = prefs.getBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, value).apply()
 
     /** True when this boot session has not had settings applied yet, or an OTA landed. */
     fun needsApply(): Boolean =

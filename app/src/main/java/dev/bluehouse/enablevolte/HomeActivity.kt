@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte
 
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.telephony.SubscriptionInfo
@@ -175,6 +176,19 @@ fun PixelIMSApp() {
             }
         }
     }
+    // A tapped auto-apply notification may ask for one SIM's screen. Opened once the SIM list
+    // is known; a SIM that has gone since leaves us on the home screen.
+    val activity = context as? Activity
+    var openSubId by remember { mutableStateOf(activity?.intent?.getIntExtra(EXTRA_OPEN_SUB_ID, -1) ?: -1) }
+    LaunchedEffect(openSubId, subscriptionsLoaded) {
+        if (openSubId >= 0 && subscriptionsLoaded) {
+            val subId = openSubId
+            openSubId = -1
+            activity?.intent?.removeExtra(EXTRA_OPEN_SUB_ID)
+            if (subscriptions.any { it.subscriptionId == subId }) navController.navigate(configRoute(subId))
+        }
+    }
+
     val currentRoute = currentBackStackEntry?.destination?.route
     val isTopLevel = currentRoute != null && currentRoute in topLevelRoutes
     val currentSubId = currentBackStackEntry?.subIdArg

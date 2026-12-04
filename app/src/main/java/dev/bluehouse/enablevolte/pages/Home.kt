@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
+import dev.bluehouse.enablevolte.AutoApplyNotifier
 import dev.bluehouse.enablevolte.BindingDecision
 import dev.bluehouse.enablevolte.BootLog
 import dev.bluehouse.enablevolte.BuildConfig
@@ -87,6 +89,7 @@ fun Home(navController: NavController) {
     var subscriptions by remember { mutableStateOf(listOf<SubscriptionInfo>()) }
     var deviceIMSEnabled by rememberSaveable { mutableStateOf(false) }
     var autoApplyEnabled by rememberSaveable { mutableStateOf(repo.autoApplyEnabled) }
+    var notificationsAllowed by remember { mutableStateOf(AutoApplyNotifier.hasPermission(context)) }
     // Not saveable: the boot log can be large and is cheap to re-read (upstream #489).
     var bootLogText by remember { mutableStateOf(BootLog.readNewestFirst(context)) }
 
@@ -217,6 +220,24 @@ fun Home(navController: NavController) {
                 Log.w(TAG, "Failed to save settings for sub ${sim.subscriptionId}", e)
             }
         }
+    }
+
+    // Notifications only report auto-apply problems; refusing them changes nothing else.
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            notificationsAllowed = granted
+        }
+
+    fun requestNotifications() {
+        if (VERSION.SDK_INT >= VERSION_CODES.TIRAMISU && !AutoApplyNotifier.hasPermission(context)) {
+            repo.notificationPermissionAsked = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    OnLifecycleEvent { _, event ->
+        // Back from the system notification settings.
+        if (event == Lifecycle.Event.ON_RESUME) notificationsAllowed = AutoApplyNotifier.hasPermission(context)
     }
 
     // ── Export: snapshot ALL SIM settings via Shizuku, then write JSON ────────
@@ -476,6 +497,24 @@ fun Home(navController: NavController) {
         ) {
             autoApplyEnabled = !autoApplyEnabled
             repo.autoApplyEnabled = autoApplyEnabled
+            if (autoApplyEnabled) requestNotifications()
+        }
+        if (autoApplyEnabled && !notificationsAllowed && VERSION.SDK_INT >= VERSION_CODES.TIRAMISU) {
+            // Users who turned auto-apply on before 2.2.0 were never asked: ask here first.
+            // After a refusal the system may not show the prompt again, so later taps open
+            // the app's notification settings instead.
+            ClickablePropertyView(
+                label = stringResource(R.string.allow_notifications),
+                value = stringResource(R.string.allow_notifications_hint),
+            ) {
+                if (!repo.notificationPermissionAsked) {
+                    requestNotifications()
+                } else {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                    )
+                }
+            }
         }
         StringPropertyView(
             label = stringResource(R.string.auto_apply_hint_label),
