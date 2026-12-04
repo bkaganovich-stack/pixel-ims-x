@@ -16,8 +16,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Prerequisites
 This project requires a **patched android.jar** to compile successfully:
-1. Download the [patched android.jar](https://github.com/Reginer/aosp-android-jar/raw/main/android-34/android.jar)
-2. Place it under `$ANDROID_SDK/platforms/android-34/`
+1. Download the [patched android.jar](https://github.com/Reginer/aosp-android-jar/raw/main/android-36/android.jar)
+2. Place it under `$ANDROID_SDK/platforms/android-36/` (the project uses `compileSdk 36`)
 3. This enables access to hidden Android APIs at compile-time
 
 ### Build Commands
@@ -31,12 +31,16 @@ This project requires a **patched android.jar** to compile successfully:
 # Install debug build to connected device
 ./gradlew installDebug
 
-# Run lint checks
-ktlint --reporter=checkstyle,output=build/ktlint-report.xml
+# Lint, unit tests and debug build (what every change should pass)
+./gradlew ktlintCheck testDebugUnitTest assembleDebug
 ```
 
+The wrapper uses Gradle 8.13. Run it with JDK 21: Gradle 8.13 rejects Java 25, which recent Android Studio bundles.
+
 ### Testing
-Currently, this project does not have automated unit tests. Testing is performed manually by:
+JVM unit tests live in `app/src/test/` (9 suites, 72 tests as of 2.1.1) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer and Expert-mode input parsing. Run them with `./gradlew testDebugUnitTest`.
+
+Telephony behaviour is still checked by hand on a device:
 - Installing the APK on a Tensor Pixel device
 - Verifying Shizuku permission grant
 - Toggling VoLTE settings
@@ -137,7 +141,7 @@ This fork is **Pixel IMS X** (since 2.0.0), distributed as GitHub Releases (`Pix
 ## Troubleshooting Development Issues
 
 ### Build Failures
-- **Missing hidden API classes**: Ensure patched `android.jar` is installed at `$ANDROID_SDK/platforms/android-34/`
+- **Missing hidden API classes**: Ensure patched `android.jar` is installed at `$ANDROID_SDK/platforms/android-36/`
 - **Shizuku not working**: Shizuku must be running via ADB or wireless debugging before launching the app
 
 ### Common Runtime Issues

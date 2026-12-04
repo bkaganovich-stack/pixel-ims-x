@@ -23,7 +23,7 @@
 | 유럽   | 루마니아 (226)   | Orange RO (10)     | O          | O                          | [링크 참조](https://github.com/kyujin-cho/pixel-volte-patch/discussions/6)                                                                                                 
 | 오세아니아          | 뉴질랜드  (530)       | Spark NZ (05) | O          | O                                       | [Reference](https://github.com/kyujin-cho/pixel-volte-patch/discussions/1#discussioncomment-4940003)                                                                   |
 
-## Pixel IMS X 2.1.0 기능 – 모델별 확인 결과
+## Pixel IMS X 2.1.x 기능 – 모델별 확인 결과
 
 USSD over IMS, SMS over IMS, Wi-Fi 통화 기본 모드에 대한 기기별 확인 결과입니다. `?` 는 아직 확인되지 않음을 뜻합니다. 결과는 모델, 통신사, Android 빌드와 함께 알려 주세요.
 
@@ -35,4 +35,4 @@ USSD over IMS, SMS over IMS, Wi-Fi 통화 기본 모드에 대한 기기별 확�
 | Pixel Fold                    | Shannon         | ?             | ?            | ?                    |      |
 | Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold / 9a | Shannon | ?   | ?            | ?                    |      |
 | Pixel 10 / 10 Pro / 10 Pro XL / 10 Pro Fold  | Shannon | ?   | ?            | ?                    |      |
-| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | ?             | ?            | ?                    |      |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | O             | O            | O                    | Pixel 11 Pro XL, `CP4A.261105.040.D1`. USSD: 응답 수신 확인. SMS: IMS로 발송되고 실패 시 CS 재시도가 동작함 (테스트 SIM에서는 네트워크가 IMS와 CS 모두에서 RP cause 21로 SMS를 거부함). Wi-Fi 통화: "Wi-Fi 우선"이 설정되며, SIM 설정에서 직접 고른 모드는 유지됨. |
