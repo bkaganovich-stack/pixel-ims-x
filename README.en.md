@@ -241,6 +241,7 @@ curl -L https://github.com/Reginer/aosp-android-jar/raw/main/android-36/android.
 * Fork development and maintenance: [@bkaganovich-stack](https://github.com/bkaganovich-stack)
 * Original Pixel IMS: [kyujin-cho/pixel-volte-patch](https://github.com/kyujin-cho/pixel-volte-patch/tree/main)
 * Android 16 QPR2 Beta 3 fix: [tdrkDev/pixel-volte-patch](https://github.com/tdrkDev/pixel-volte-patch)
+* Ideas behind the 2.1.0 features (IMS stack detection, satellite SIMs, Wi-Fi calling by default, USSD and SMS over IMS): [pixel-ims-apn-tuner (@4plashy-disprized)](https://github.com/4plashy-disprized/pixel-ims-apn-tuner)
 * Original Shizuku: [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)
 * System backend: [Shizuku-Next (@rushiranpise)](https://github.com/rushiranpise/Shizuku-Next)
 * Catalogs: [awesome-shizuku](https://github.com/timschneeb/awesome-shizuku) and [ShizuStore](https://github.com/timschneeb/ShizuStore) ([@timschneeb](https://github.com/timschneeb))
