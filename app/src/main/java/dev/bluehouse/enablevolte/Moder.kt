@@ -267,7 +267,10 @@ class SubscriptionModer(
                 null
             }
         val wait = resetWaitMs(SystemClock.elapsedRealtime(), ImsResetTracker.state(slot, subscriptionId, stored))
-        if (wait > 0) Thread.sleep(wait)
+        if (wait > 0) {
+            Log.i(TAG, "resetIms slot=$slot waited $wait ms")
+            Thread.sleep(wait)
+        }
         telephony.resetIms(slot)
         val now = SystemClock.elapsedRealtime()
         ImsResetTracker.noteReset(slot, now)
@@ -436,9 +439,9 @@ class SubscriptionModer(
      * this SIM is already queued with no work behind it, returns that one instead of
      * queueing a second; the reset itself keeps its distance from the last one.
      */
-    fun restartIMSRegistration(): Future<Unit> =
-        pendingImsResets
-            .request(subscriptionId) { started ->
+    fun restartIMSRegistration(): Future<Unit> {
+        val request =
+            pendingImsResets.request(subscriptionId) { started ->
                 BrokerQueue.submit {
                     started()
                     try {
@@ -448,7 +451,10 @@ class SubscriptionModer(
                     }
                     Unit
                 }
-            }.future
+            }
+        if (request.joined) Log.i(TAG, "resetIms subId=$subscriptionId joined pending")
+        return request.future
+    }
 
     /**
      * Applies all settings from [settings] in a single carrier config override call and,
@@ -537,7 +543,7 @@ class SubscriptionModer(
             }
             if (result.ok) {
                 try {
-                    resetImsNow()
+                    result = result.copy(resetWaitMs = resetImsNow())
                 } catch (e: Throwable) {
                     // The config is in place; a failed reset only delays re-registration.
                     Log.e(TAG, "resetIms after apply failed", e)

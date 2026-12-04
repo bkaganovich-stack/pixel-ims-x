@@ -32,15 +32,17 @@ private const val BROKER_TIMEOUT_MS = 20_000L
 
 /**
  * Outcome of one carrier config write, as reported back by whoever performed it.
- * [changed] and [mismatched] are filled in by [SubscriptionModer.applyAllSettings] only:
- * the keys the write changed, and the keys that did not read back as written. A mismatch
- * leaves [ok] true, since retrying a write the platform rewrites would loop forever.
+ * [changed], [mismatched] and [resetWaitMs] are filled in by
+ * [SubscriptionModer.applyAllSettings] only: the keys the write changed, the keys that did
+ * not read back as written, and how long the IMS reset after it waited for the reset gate.
+ * A mismatch leaves [ok] true, since retrying a write the platform rewrites would loop forever.
  */
 data class BrokerResult(
     val ok: Boolean,
     val error: String? = null,
     val changed: List<KeyChange> = emptyList(),
     val mismatched: List<KeyChange> = emptyList(),
+    val resetWaitMs: Long = 0,
 ) {
     companion object {
         val OK = BrokerResult(true)
