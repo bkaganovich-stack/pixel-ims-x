@@ -340,7 +340,7 @@ fun Config(
                         false
                     } else {
                         moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, true)
-                        moder.restartIMSRegistration()
+                        moder.scheduleImsRestart()
                         true
                     }
                 saveCurrentSettings()
@@ -390,7 +390,7 @@ fun Config(
                         } else {
                             moder.updateCarrierConfig(CarrierConfigManager.KEY_VONR_ENABLED_BOOL, true)
                             moder.updateCarrierConfig(CarrierConfigManager.KEY_VONR_SETTING_VISIBILITY_BOOL, true)
-                            moder.restartIMSRegistration()
+                            moder.scheduleImsRestart()
                             true
                         }
                     saveCurrentSettings()
@@ -475,7 +475,7 @@ fun Config(
                                 CarrierConfigManager.KEY_CARRIER_SUPPORTS_SS_OVER_UT_BOOL,
                                 true,
                             )
-                            moder.restartIMSRegistration()
+                            moder.scheduleImsRestart()
                             true
                         }
                     saveCurrentSettings()
@@ -488,7 +488,7 @@ fun Config(
                         false
                     } else {
                         moder.updateCarrierConfig(CarrierConfigManager.KEY_SUPPORT_SS_OVER_CDMA_BOOL, true)
-                        moder.restartIMSRegistration()
+                        moder.scheduleImsRestart()
                         true
                     }
                 saveCurrentSettings()
@@ -500,7 +500,7 @@ fun Config(
                         false
                     } else {
                         moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VT_AVAILABLE_BOOL, true)
-                        moder.restartIMSRegistration()
+                        moder.scheduleImsRestart()
                         true
                     }
                 saveCurrentSettings()
@@ -612,7 +612,7 @@ fun Config(
                                 CarrierConfigManager.KEY_EDITABLE_WFC_MODE_BOOL,
                                 true,
                             )
-                            moder.restartIMSRegistration()
+                            moder.scheduleImsRestart()
                             true
                         }
                     saveCurrentSettings()
@@ -636,7 +636,7 @@ fun Config(
                                 CarrierConfigManager.KEY_EDITABLE_WFC_ROAMING_MODE_BOOL,
                                 true,
                             )
-                            moder.restartIMSRegistration()
+                            moder.scheduleImsRestart()
                             true
                         }
                     saveCurrentSettings()
@@ -673,7 +673,7 @@ fun Config(
                         false
                     } else {
                         moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_WFC_SUPPORTS_WIFI_ONLY_BOOL, true)
-                        moder.restartIMSRegistration()
+                        moder.scheduleImsRestart()
                         true
                     }
                 saveCurrentSettings()

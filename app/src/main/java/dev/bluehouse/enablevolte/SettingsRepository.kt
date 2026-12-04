@@ -45,6 +45,11 @@ class SettingsRepository(private val context: Context) {
         private fun optInBackupKey(simIdentity: String) = "optin_backup_$simIdentity"
 
         private fun crossSimBackupKey(simIdentity: String) = "crosssim_backup_$simIdentity"
+
+        /** Not under `slot_N_`: [clearSlot] must not forget when IMS was last reset. */
+        private fun lastImsResetKey(slotIndex: Int) = "last_ims_reset_$slotIndex"
+
+        private fun lastImsResetBootKey(slotIndex: Int) = "last_ims_reset_boot_$slotIndex"
     }
 
     private val prefs: SharedPreferences
@@ -135,6 +140,28 @@ class SettingsRepository(private val context: Context) {
      * The SIM's backup calling user flag (cross_sim_calling_enabled) from before this app
      * first wrote it: 1 or 0, or -1 if it could not be read. Null when there is no backup.
      */
+    /**
+     * When IMS of [slot] was last reset (elapsedRealtime), if that happened during this boot.
+     * Kept so a fresh process still spaces its first reset from one the old process made;
+     * see [ImsResetTracker].
+     */
+    fun loadLastImsReset(slot: Int): Long? {
+        val prefs = prefs
+        if (!prefs.contains(lastImsResetKey(slot)) || !prefs.contains(lastImsResetBootKey(slot))) return null
+        return storedResetForThisBoot(prefs.getLong(lastImsResetKey(slot), 0), prefs.getLong(lastImsResetBootKey(slot), 0), currentBootId)
+    }
+
+    fun saveLastImsReset(
+        slot: Int,
+        elapsed: Long,
+    ) {
+        prefs
+            .edit()
+            .putLong(lastImsResetKey(slot), elapsed)
+            .putLong(lastImsResetBootKey(slot), currentBootId)
+            .apply()
+    }
+
     fun loadCrossSimBackup(simIdentity: String): Int? =
         if (prefs.contains(crossSimBackupKey(simIdentity))) prefs.getInt(crossSimBackupKey(simIdentity), -1) else null
 

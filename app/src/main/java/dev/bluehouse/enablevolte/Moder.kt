@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.IInterface
 import android.os.Looper
 import android.os.RemoteException
+import android.os.SystemClock
 import android.os.TelephonyServiceManager
 import android.telephony.CarrierConfigManager
 import android.telephony.ServiceState
@@ -59,6 +60,9 @@ private const val IMS_RESTART_DELAY_MS = 2_000L
 
 /** Shared by every [SubscriptionModer], so screens that build their own still coalesce. */
 private val imsRestartCoalescer = ImsRestartCoalescer(IMS_RESTART_DELAY_MS)
+
+/** Resets queued but not started, by subscription; shared for the same reason. */
+private val pendingImsResets = PendingImsResets<Future<Unit>>()
 
 private const val COLUMN_VOIMS_OPT_IN = "voims_opt_in_status"
 private const val COLUMN_ENHANCED_4G_MODE = "volte_vt_enabled"
@@ -222,7 +226,9 @@ class SubscriptionModer(
         val repo = SettingsRepository(context)
         repo.lastAppliedAt = System.currentTimeMillis()
         return try {
-            writeConfigUnstamped(bundle)
+            writeConfigUnstamped(bundle).also {
+                if (it.ok) ImsResetTracker.noteConfigWrite(subscriptionId, SystemClock.elapsedRealtime())
+            }
         } finally {
             repo.lastAppliedAt = System.currentTimeMillis()
         }
@@ -244,11 +250,49 @@ class SubscriptionModer(
         }
     }
 
-    private fun resetImsNow() {
+    /**
+     * The only place that calls ITelephony.resetIms. Waits first, on the [BrokerQueue]
+     * thread, for as long as [resetWaitMs] says (at most [MIN_IMS_RESET_INTERVAL_MS]), so no
+     * path can reset a slot twice in quick succession. [beforeReset] runs after the wait,
+     * right before the reset. Returns the part of the wait caused by an earlier reset (not the
+     * short settle after a config write), for the boot log.
+     */
+    private fun resetImsNow(beforeReset: () -> Unit = {}): Long {
         val telephony = this.loadCachedInterface { telephony }
         val sub = this.loadCachedInterface { sub }
-        telephony.resetIms(sub.getSlotIndex(this.subscriptionId))
+        val slot = sub.getSlotIndex(this.subscriptionId)
+        val repo = SettingsRepository(context)
+        val stored =
+            try {
+                repo.loadLastImsReset(slot)
+            } catch (e: Throwable) {
+                null
+            }
+        val state = ImsResetTracker.state(slot, subscriptionId, stored)
+        val start = SystemClock.elapsedRealtime()
+        val wait = resetWaitMs(start, state)
+        val waitForReset = resetWaitMs(start, state.copy(lastConfigWriteElapsed = null))
+        if (wait > 0) {
+            Log.i(TAG, "resetIms slot=$slot waited $wait ms")
+            Thread.sleep(wait)
+        }
+        beforeReset()
+        telephony.resetIms(slot)
+        val now = SystemClock.elapsedRealtime()
+        ImsResetTracker.noteReset(slot, now)
+        try {
+            repo.saveLastImsReset(slot, now)
+        } catch (e: Throwable) {
+            Log.w(TAG, "could not save the IMS reset time", e)
+        }
+        return waitForReset
     }
+
+    /**
+     * Queues work that is not an IMS reset. A reset already waiting in the queue runs before
+     * it, so it must not absorb a reset requested after it; see [PendingImsResets].
+     */
+    private fun <T> submitWork(task: () -> T): Future<T> = pendingImsResets.queueWork(subscriptionId) { BrokerQueue.submit(task) }
 
     /** Shows a failed write to the user; the toggle they just flipped did not take effect. */
     private fun toastIfFailed(result: BrokerResult) {
@@ -286,7 +330,7 @@ class SubscriptionModer(
     }
 
     private fun overrideConfig(bundle: Bundle?): Future<BrokerResult> =
-        BrokerQueue.submit { writeConfigNow(bundle).also { toastIfFailed(it) } }
+        submitWork { writeConfigNow(bundle).also { toastIfFailed(it) } }
 
     private fun publishBundle(fn: (Bundle) -> Unit) {
         val overrideBundle = Bundle()
@@ -394,16 +438,29 @@ class SubscriptionModer(
 
     /**
      * Queued behind any pending carrier config write, so a reset requested right after a
-     * toggle re-registers IMS with the new config rather than the old one.
+     * toggle re-registers IMS with the new config rather than the old one. If a reset for
+     * this SIM is already queued with no work behind it, returns that one instead of
+     * queueing a second; the reset itself keeps its distance from the last one.
      */
-    fun restartIMSRegistration(): Future<Unit> =
-        BrokerQueue.submit {
-            try {
-                resetImsNow()
-            } catch (e: Throwable) {
-                Log.e(TAG, "resetIms failed", e)
+    fun restartIMSRegistration(): Future<Unit> {
+        val request =
+            pendingImsResets.request(subscriptionId) { started ->
+                BrokerQueue.submit {
+                    // Requests made while this reset waits out the gate join it; only once
+                    // it is about to reset does a new request queue another.
+                    try {
+                        resetImsNow(beforeReset = started)
+                    } catch (e: Throwable) {
+                        Log.e(TAG, "resetIms failed", e)
+                    } finally {
+                        started()
+                    }
+                    Unit
+                }
             }
-        }
+        if (request.joined) Log.i(TAG, "resetIms subId=$subscriptionId joined pending")
+        return request.future
+    }
 
     /**
      * Applies all settings from [settings] in a single carrier config override call and,
@@ -460,7 +517,7 @@ class SubscriptionModer(
             bundle.putBoolean(CarrierConfigManager.KEY_HIDE_ENHANCED_4G_LTE_BOOL, !settings.is4GPlusEnabled)
         }
 
-        return BrokerQueue.submit {
+        return submitWork {
             val wanted = bundle.toValueMap()
             val before =
                 try {
@@ -492,7 +549,7 @@ class SubscriptionModer(
             }
             if (result.ok) {
                 try {
-                    resetImsNow()
+                    result = result.copy(resetWaitMs = resetImsNow())
                 } catch (e: Throwable) {
                     // The config is in place; a failed reset only delays re-registration.
                     Log.e(TAG, "resetIms after apply failed", e)
@@ -636,7 +693,7 @@ class SubscriptionModer(
      */
     @RequiresApi(VERSION_CODES.TIRAMISU)
     fun setBackupCalling(enabled: Boolean): Future<BrokerResult> =
-        BrokerQueue.submit {
+        submitWork {
             val bundle =
                 Bundle().apply {
                     putBoolean(CarrierConfigManager.KEY_CARRIER_CROSS_SIM_IMS_AVAILABLE_BOOL, enabled)
@@ -666,10 +723,10 @@ class SubscriptionModer(
      * Does nothing for a SIM we never changed, or whose original value could not be read.
      */
     fun restoreBackupCallingFlag(repo: SettingsRepository): Future<BrokerResult> =
-        BrokerQueue.submit {
+        submitWork {
             try {
                 val identity = simIdentity()
-                val original = repo.loadCrossSimBackup(identity) ?: return@submit BrokerResult.OK
+                val original = repo.loadCrossSimBackup(identity) ?: return@submitWork BrokerResult.OK
                 if (original == 0 || original == 1) writeCrossSimUserFlagRaw(original == 1)
                 repo.clearCrossSimBackup(identity)
                 BrokerResult.OK
@@ -817,7 +874,7 @@ class SubscriptionModer(
         enabled: Boolean,
         repo: SettingsRepository,
     ): Future<BrokerResult> =
-        BrokerQueue.submit {
+        submitWork {
             try {
                 val identity = simIdentity()
                 if (enabled) {
@@ -855,10 +912,10 @@ class SubscriptionModer(
      * opt-in another tool (or the carrier) set.
      */
     fun restorePersistentVoLTE(repo: SettingsRepository): Future<BrokerResult> =
-        BrokerQueue.submit {
+        submitWork {
             try {
                 val identity = simIdentity()
-                val backup = repo.loadOptInBackup(identity) ?: return@submit BrokerResult.OK
+                val backup = repo.loadOptInBackup(identity) ?: return@submitWork BrokerResult.OK
                 writeVoImsOptIn(backup.optIn == ProvisioningManager.PROVISIONING_VALUE_ENABLED)
                 if (backup.optIn == -1) writeSubscriptionProperty(COLUMN_VOIMS_OPT_IN, -1)
                 writeSubscriptionProperty(COLUMN_ENHANCED_4G_MODE, backup.enhanced4gMode)
