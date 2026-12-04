@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import dev.bluehouse.enablevolte.AutoApplyNotifier
 import dev.bluehouse.enablevolte.BindingDecision
 import dev.bluehouse.enablevolte.CarrierModer
 import dev.bluehouse.enablevolte.ImsStack
@@ -260,6 +261,7 @@ fun Config(
                 val settings = repo.loadSlotSettings(slot)
                 repo.bindSlot(slot, identity)
                 awaitsChoice = false
+                AutoApplyNotifier.cancelNewSim(context, simSlotIndex)
                 if (settings != null) {
                     val result = moder.applyAllSettings(settings).get()
                     Log.i(TAG, "applied the other SIM's settings from slot $slot: ok=${result.ok} ${result.error ?: ""}")
@@ -282,6 +284,7 @@ fun Config(
             withContext(Dispatchers.IO) {
                 repo.clearSlot(slot)
                 awaitsChoice = false
+                AutoApplyNotifier.cancelNewSim(context, simSlotIndex)
                 loadFlags()
             }
             loading = false
