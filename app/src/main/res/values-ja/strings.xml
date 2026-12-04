@@ -165,4 +165,18 @@
   <string name="ussd_over_ims">IMS 経由の USSD (4G / Wi-Fi、3G にフォールバック)</string>
   <string name="sms_over_ims">IMS 経由の SMS (失敗時は CS で再送)</string>
   <string name="may_have_no_effect_on_device">この端末では効果がない場合があります。</string>
+  <string name="foreign_settings_title">保存された設定は別の SIM のものです</string>
+  <string name="foreign_settings_body">このスロットに保存された設定は別の SIM カード用です。選択するまで、自動適用はこの SIM を変更しません。</string>
+  <string name="foreign_settings_apply">この SIM に適用</string>
+  <string name="foreign_settings_start_fresh">最初から設定</string>
+  <string name="settings_not_accepted">%1$d 件の設定がシステムに受け入れられませんでした。ホーム画面のログを確認してください</string>
+  <string name="notify_channel_name">自動適用の問題</string>
+  <string name="notify_new_sim_title">スロット %1$d の新しい SIM は未設定です</string>
+  <string name="notify_new_sim_text">保存された設定は別の SIM のものなので、自動適用はこの SIM を変更しませんでした。タップして対応を選択してください。</string>
+  <string name="notify_not_accepted_title">一部の設定が反映されませんでした</string>
+  <string name="notify_failed_title">自動適用を実行できませんでした</string>
+  <string name="notify_failed_shizuku">Shizuku が起動していないか、許可されていません。Shizuku を起動してください。自動適用は再試行されます。</string>
+  <string name="notify_failed_error">保存された設定の適用に失敗しました。再試行されます: %1$s</string>
+  <string name="allow_notifications">通知を許可</string>
+  <string name="allow_notifications_hint">新しい SIM がスキップされたとき、設定が受け入れられなかったとき、適用が失敗し続けるときに通知します。</string>
 </resources>

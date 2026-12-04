@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -43,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
+import dev.bluehouse.enablevolte.AutoApplyNotifier
+import dev.bluehouse.enablevolte.BindingDecision
 import dev.bluehouse.enablevolte.BootLog
 import dev.bluehouse.enablevolte.BuildConfig
 import dev.bluehouse.enablevolte.CarrierModer
@@ -62,6 +65,7 @@ import dev.bluehouse.enablevolte.getLatestAppVersion
 import dev.bluehouse.enablevolte.migration.LegacyMigration
 import dev.bluehouse.enablevolte.parseReleaseTag
 import dev.bluehouse.enablevolte.releaseUrl
+import dev.bluehouse.enablevolte.resolveSims
 import dev.bluehouse.enablevolte.uniqueName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,6 +89,7 @@ fun Home(navController: NavController) {
     var subscriptions by remember { mutableStateOf(listOf<SubscriptionInfo>()) }
     var deviceIMSEnabled by rememberSaveable { mutableStateOf(false) }
     var autoApplyEnabled by rememberSaveable { mutableStateOf(repo.autoApplyEnabled) }
+    var notificationsAllowed by remember { mutableStateOf(AutoApplyNotifier.hasPermission(context)) }
     // Not saveable: the boot log can be large and is cheap to re-read (upstream #489).
     var bootLogText by remember { mutableStateOf(BootLog.readNewestFirst(context)) }
 
@@ -103,6 +108,8 @@ fun Home(navController: NavController) {
         if (event == Lifecycle.Event.ON_RESUME) {
             legacy = LegacyMigration.detect(context)
             legacyVersion = LegacyMigration.legacyVersion(context)
+            // Auto-apply runs in the background while this screen stays alive; show what it wrote.
+            bootLogText = BootLog.readNewestFirst(context)
         }
     }
 
@@ -164,11 +171,13 @@ fun Home(navController: NavController) {
     //    and persists it to SharedPreferences so exportToJson() is always up-to-date.
     //    Must be called on a background thread (Shizuku IPC).
     fun saveAllSubscriptionSettings() {
-        for (subscription in subscriptions) {
+        for (sim in resolveSims(context, repo, subscriptions)) {
             try {
-                val moder = SubscriptionModer(context, subscription.subscriptionId)
-                val slot = try { moder.simSlotIndex } catch (e: Exception) { -1 }
-                if (slot < 0) continue
+                // Its slot still holds another card's settings, which the snapshot would overwrite.
+                if (sim.awaitsChoice) continue
+                val moder = SubscriptionModer(context, sim.subscriptionId)
+                if (sim.slot < 0) continue
+                val slot = sim.storageSlot
                 // App-side choices with no single carrier config key behind them: keep what was saved.
                 val saved = repo.loadSlotSettings(slot)
                 repo.saveSlotSettings(
@@ -206,12 +215,31 @@ fun Home(navController: NavController) {
                         ussdOverIms = saved?.ussdOverIms,
                         smsOverIms = saved?.smsOverIms,
                     ),
+                    sim.identity,
                 )
-                Log.d(TAG, "Saved settings for slot $slot (subId=${subscription.subscriptionId})")
+                Log.d(TAG, "Saved settings for slot $slot (subId=${sim.subscriptionId})")
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to save settings for sub ${subscription.subscriptionId}", e)
+                Log.w(TAG, "Failed to save settings for sub ${sim.subscriptionId}", e)
             }
         }
+    }
+
+    // Notifications only report auto-apply problems; refusing them changes nothing else.
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            notificationsAllowed = granted
+        }
+
+    fun requestNotifications() {
+        if (VERSION.SDK_INT >= VERSION_CODES.TIRAMISU && !AutoApplyNotifier.hasPermission(context)) {
+            repo.notificationPermissionAsked = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    OnLifecycleEvent { _, event ->
+        // Back from the system notification settings.
+        if (event == Lifecycle.Event.ON_RESUME) notificationsAllowed = AutoApplyNotifier.hasPermission(context)
     }
 
     // ── Export: snapshot ALL SIM settings via Shizuku, then write JSON ────────
@@ -264,14 +292,20 @@ fun Home(navController: NavController) {
                 // write so the toast reports what actually happened.
                 var failed = 0
                 withContext(Dispatchers.IO) {
-                    for (subscription in subscriptions) {
+                    // The import left every slot unbound, so each card adopts its slot's settings.
+                    for (sim in resolveSims(context, repo, subscriptions)) {
                         try {
-                            val moder = SubscriptionModer(context, subscription.subscriptionId)
-                            val slot = try { moder.simSlotIndex } catch (e: Exception) { -1 }
-                            val imported = if (slot >= 0) repo.loadSlotSettings(slot) else null
+                            val moder = SubscriptionModer(context, sim.subscriptionId)
+                            val slot = sim.storageSlot
+                            val imported = if (sim.slot >= 0 && !sim.awaitsChoice) repo.loadSlotSettings(slot) else null
+                            val decision = sim.decision
+                            if (imported != null && decision is BindingDecision.Apply && decision.adopt && sim.identity != null) {
+                                repo.bindSlot(slot, sim.identity)
+                            }
                             if (imported != null) {
                                 val result = moder.applyAllSettings(imported).get()
                                 if (!result.ok) failed++
+                                moder.reportApply(sim.slot, result)
                                 if (imported.persistentVoLTE && VERSION.SDK_INT >= VERSION_CODES.S &&
                                     !moder.setPersistentVoLTE(true, repo).get().ok
                                 ) {
@@ -281,7 +315,7 @@ fun Home(navController: NavController) {
                             }
                         } catch (e: Exception) {
                             failed++
-                            Log.w(TAG, "Failed to apply settings for sub ${subscription.subscriptionId}", e)
+                            Log.w(TAG, "Failed to apply settings for sub ${sim.subscriptionId}", e)
                         }
                     }
                 }
@@ -465,6 +499,24 @@ fun Home(navController: NavController) {
         ) {
             autoApplyEnabled = !autoApplyEnabled
             repo.autoApplyEnabled = autoApplyEnabled
+            if (autoApplyEnabled) requestNotifications()
+        }
+        if (autoApplyEnabled && !notificationsAllowed && VERSION.SDK_INT >= VERSION_CODES.TIRAMISU) {
+            // Users who turned auto-apply on before 2.2.0 were never asked: ask here first.
+            // After a refusal the system may not show the prompt again, so later taps open
+            // the app's notification settings instead.
+            ClickablePropertyView(
+                label = stringResource(R.string.allow_notifications),
+                value = stringResource(R.string.allow_notifications_hint),
+            ) {
+                if (!repo.notificationPermissionAsked) {
+                    requestNotifications()
+                } else {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                    )
+                }
+            }
         }
         StringPropertyView(
             label = stringResource(R.string.auto_apply_hint_label),

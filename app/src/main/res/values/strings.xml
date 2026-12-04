@@ -195,4 +195,18 @@
     <string name="ussd_over_ims">USSD over IMS (4G / Wi-Fi, 3G fallback)</string>
     <string name="sms_over_ims">SMS over IMS (CS retry on failure)</string>
     <string name="may_have_no_effect_on_device">May have no effect on this device.</string>
+    <string name="foreign_settings_title">Saved settings belong to another SIM</string>
+    <string name="foreign_settings_body">The settings saved for this slot were made for a different SIM card. Auto-apply leaves this SIM alone until you choose.</string>
+    <string name="foreign_settings_apply">Apply them to this SIM</string>
+    <string name="foreign_settings_start_fresh">Start fresh</string>
+    <string name="settings_not_accepted">%1$d setting(s) were not accepted by the system, see the log on the home screen</string>
+    <string name="notify_channel_name">Auto-apply problems</string>
+    <string name="notify_new_sim_title">New SIM in slot %1$d is not configured</string>
+    <string name="notify_new_sim_text">The saved settings belong to another SIM, so auto-apply left this one alone. Tap to choose what to do.</string>
+    <string name="notify_not_accepted_title">Some settings did not take</string>
+    <string name="notify_failed_title">Auto-apply could not run</string>
+    <string name="notify_failed_shizuku">Shizuku is not running or not allowed. Start Shizuku; auto-apply will retry.</string>
+    <string name="notify_failed_error">Applying the saved settings failed and will be retried: %1$s</string>
+    <string name="allow_notifications">Allow notifications</string>
+    <string name="allow_notifications_hint">Get told when auto-apply skips a new SIM, a setting is not accepted, or applying keeps failing.</string>
 </resources>

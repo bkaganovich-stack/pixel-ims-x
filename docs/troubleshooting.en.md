@@ -58,3 +58,11 @@ There is a possibility that your phone was carrier-locked, especially if it was 
 Although after your Pixel is unlocked, and you can use your SIM from different carrier (especially in countries where Pixels are not officially available), those preloaded apps from the original carrier are still persist and manipulate the system to register some special services like VoLTE, VoWifi and 5G data to the original carrier configurations. This can lead to difficulties in registering these services on your Pixel.
 
 You may need to follow these steps again if you ever perform a factory reset on your phone. It's worth noting that some Android 14 QPR1 Beta users have reported that Pixel IMS is no longer needed. This is however possibly removed in the beta ROM for the sake of platform compability, not because Google decided to open their hands.
+
+## Notification "New SIM in slot N is not configured" (2.2.0+)
+
+The settings saved for that slot belong to another SIM card, so auto-apply left the new one alone. Open the SIM's tab (or tap the notification) and choose **Apply them to this SIM** to reuse the settings, or **Start fresh** to delete them and set the card up again. Swapping cards between slots does not trigger this: each card keeps its own settings.
+
+## "key(s) did not take" in the log (2.2.0+)
+
+After applying, Pixel IMS X reads the configuration back. A key listed here was rewritten by the system or a carrier app; the rest of the settings are in place, and the write is not retried in a loop. Try **Reset all settings** on the SIM tab, restart the phone and turn the features on again. If a key is never accepted, report the log line with your phone model and carrier.

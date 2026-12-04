@@ -44,6 +44,7 @@ import dev.bluehouse.enablevolte.SettingsRepository
 import dev.bluehouse.enablevolte.SubscriptionModer
 import dev.bluehouse.enablevolte.components.HeaderText
 import dev.bluehouse.enablevolte.components.InfiniteLoadingDialog
+import dev.bluehouse.enablevolte.resolveSim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,8 +75,11 @@ fun Diagnostics(subId: Int) {
                     withContext(Dispatchers.IO) {
                         moder.updateNRAvailabilities(true)
                         // Keep the saved settings in step, or auto-apply would undo this.
-                        val slot = moder.simSlotIndex
-                        repo.loadSlotSettings(slot)?.let { repo.saveSlotSettings(slot, it.copy(nrSAEnabled = true)) }
+                        // The card's own bucket; never another card's settings awaiting a choice.
+                        resolveSim(context, repo, subId)?.takeUnless { it.awaitsChoice }?.let { sim ->
+                            val slot = sim.storageSlot
+                            repo.loadSlotSettings(slot)?.let { repo.saveSlotSettings(slot, it.copy(nrSAEnabled = true), sim.identity) }
+                        }
                         // updateNRAvailabilities is queued; wait for the queue to drain so the
                         // re-read below sees the new value.
                         BrokerQueue.submit {}.get()

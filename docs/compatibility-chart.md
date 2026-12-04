@@ -36,3 +36,16 @@ USSD over IMS, SMS over IMS, Wi-Fi 통화 기본 모드에 대한 기기별 확�
 | Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold / 9a | Shannon | ?   | ?            | ?                    |      |
 | Pixel 10 / 10 Pro / 10 Pro XL / 10 Pro Fold  | Shannon | ?   | ?            | ?                    |      |
 | Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | O             | O            | O                    | Pixel 11 Pro XL, `CP4A.261105.040.D1`. USSD: 응답 수신 확인. SMS: IMS로 발송되고 실패 시 CS 재시도가 동작함 (테스트 SIM에서는 네트워크가 IMS와 CS 모두에서 RP cause 21로 SMS를 거부함). Wi-Fi 통화: "Wi-Fi 우선"이 설정되며, SIM 설정에서 직접 고른 모드는 유지됨. |
+
+## Pixel IMS X 2.2.0 기능 – 모델별 확인 결과
+
+SIM 연동, 쓰기 확인, 자동 적용 알림은 IMS 스택과 관계없지만, SIM 연동을 위해서는 Shizuku를 통해 ICCID를 읽을 수 있어야 합니다. 읽을 수 없으면 로그에 `NoIdentity`가 표시되고 2.1.x와 같은 방식으로 동작합니다. `?` 는 아직 확인되지 않음을 뜻합니다.
+
+| 모델                          | IMS 스택        | ICCID 읽기 (SIM 연동) | eSIM ICCID 읽기 | 비고 |
+| ----------------------------- | --------------- | --------------------- | --------------- | ---- |
+| Pixel 6 – 10 (전 모델)        | Shannon         | ?                     | ?               |      |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | 예                    | 예              | Pixel 11 Pro XL, `CP4A.261105.040.D1`, 2026-12-04: 물리 SIM(Partner IL)과 eSIM(MTS RU), 재부팅 후에도 인식됨. |
+
+### 영상 통화(ViLTE) 코덱 테이블
+
+2026-12-04, Pixel 11 Pro XL (`CP4A.261105.040.D1`, AOSP ImsStack), SIM 2개(Partner IL, MTS, 둘 다 영상 통화 켜짐)에서 `adb shell dumpsys carrier_config`로 확인: 플랫폼 기본값에 이미 영상 payload 테이블(`imsvt.video_codec_capability_payload_types_bundle` = `{imsvt.h264_payload_type_int_array=[99, 100]}`)이 있고, 두 통신사 프로필 모두 이를 덮어쓰지 않습니다. 따라서 테이블 누락 검사는 이 통신사들에서 경고를 내지 않으므로 2.2.0에는 포함하지 않았습니다. IMS 스택이 이 키를 실제로 읽는지는 확인하지 않았습니다(로그와 함께 영상 통화가 필요).

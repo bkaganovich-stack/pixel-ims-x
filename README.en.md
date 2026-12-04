@@ -206,6 +206,26 @@ This is normal Android behavior after a cold start. To have the settings restore
 * Make sure **Disable adb authorization timeout** is turned on in **Developer options** — without it, the system revokes the debugging keys every 7 days.
 </details>
 
+<details>
+<summary><b>6. Notification "New SIM in slot N is not configured"</b></summary>
+<br>
+
+A different SIM card is in the slot, and the settings saved for that slot were made for the previous card. Pixel IMS X leaves such a card alone, so it does not turn on, say, 5G SA or VoNR meant for another carrier.
+* Tap the notification (or open that SIM's tab) and choose **Apply them to this SIM** if it is your new card from the same carrier and the old settings suit it.
+* Choose **Start fresh** if it is a card from another carrier: the old settings are deleted and you can set the card up from scratch.
+* If you only swapped the cards between slots, there is no notification: each card gets its own settings.
+</details>
+
+<details>
+<summary><b>7. "key(s) did not take" in the log, or "settings were not accepted by the system"</b></summary>
+<br>
+
+The app wrote the settings, but when it checked, some keys read back with another value: the system or a carrier app rewrote them. The write is not retried in a loop, and the other settings work.
+* The log on the **Home** tab shows which key, what was written and what was read.
+* Tap **Reset all settings** on the SIM tab, restart the phone and turn the features you need on again.
+* If a key is never accepted, check the conflicting apps section on the **Home** tab and send the log line together with your phone model and carrier.
+</details>
+
 ---
 
 ## 🧩 What this fork adds and building from source
@@ -220,6 +240,9 @@ This fork is based on the Android 16 QPR2 Beta 3 fix branch by [tdrkDev](https:/
 * **Wi-Fi calling by default** — with VoWiFi on, the default Wi-Fi calling mode becomes "Wi-Fi preferred" (the **Prefer Wi-Fi calling by default** switch). A mode you picked in the SIM settings is kept.
 * **USSD over IMS** — requests such as `*100#` go over IMS on 4G/5G and Wi-Fi, falling back to 3G/2G (Android 12+). Until you touch the switch, the carrier's setting is left alone.
 * **SMS over IMS** — SMS are sent over IMS on LTE/NR (and Wi-Fi with VoWiFi on) and retried over CS on failure (Android 12+). On Pixel 6–10 (Shannon) it may have no effect: not verified yet.
+* **Settings follow the SIM card** (2.2.0) — saved settings are applied only to the card they were made for, whichever slot it is in: cards can be swapped. Auto-apply leaves a different card (a travel SIM, say) alone, and its SIM screen asks whether to apply the saved settings to it or start fresh. Settings from 2.1.x and earlier are tied to the card found in their slot on the first run. If the card number (ICCID) cannot be read, everything works as in 2.1.x.
+* **Write verification** (2.2.0) — after applying, the app reads the configuration back and writes to the log on the **Home** tab which values changed and whether the system accepted all of them ("applied and verified"). Keys the system did not accept show up in the log and in a toast.
+* **Auto-apply notifications** (2.2.0) — a silent notification when auto-apply skipped a new SIM, when the system did not accept some settings, or when applying keeps failing (not before the third attempt, and at most once per boot). The notification permission is asked for when you turn auto-apply on; without it everything works, just without notifications.
 
 ### Building from source
 

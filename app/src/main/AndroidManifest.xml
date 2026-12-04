@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Fallback for removing the old Pixel IMS app when Shizuku cannot (system uninstall dialog). -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Auto-apply problems only (new SIM not configured, keys not accepted, apply failing);
+         asked for when auto-apply is turned on. Without it nothing changes but the notices. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Re-applying runs as WorkManager work, not a foreground service: its queue is
          persisted across reboots and Doze, which a boot-time service cannot be. -->
 

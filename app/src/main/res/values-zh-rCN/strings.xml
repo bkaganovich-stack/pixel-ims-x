@@ -165,4 +165,18 @@
     <string name="ussd_over_ims">通过 IMS 发送 USSD（4G / WLAN，可回退到 3G）</string>
     <string name="sms_over_ims">通过 IMS 发送短信（失败时经 CS 重试）</string>
     <string name="may_have_no_effect_on_device">在此设备上可能不起作用。</string>
+    <string name="foreign_settings_title">已保存的设置属于另一张 SIM 卡</string>
+    <string name="foreign_settings_body">此卡槽中保存的设置是为另一张 SIM 卡创建的。在您做出选择之前，自动应用不会更改这张 SIM 卡。</string>
+    <string name="foreign_settings_apply">应用到这张 SIM 卡</string>
+    <string name="foreign_settings_start_fresh">重新开始</string>
+    <string name="settings_not_accepted">有 %1$d 项设置未被系统接受，请查看主屏幕上的日志</string>
+    <string name="notify_channel_name">自动应用问题</string>
+    <string name="notify_new_sim_title">卡槽 %1$d 中的新 SIM 卡尚未配置</string>
+    <string name="notify_new_sim_text">已保存的设置属于另一张 SIM 卡，因此自动应用未更改这张卡。点按以选择处理方式。</string>
+    <string name="notify_not_accepted_title">部分设置未生效</string>
+    <string name="notify_failed_title">自动应用无法运行</string>
+    <string name="notify_failed_shizuku">Shizuku 未运行或未授权。请启动 Shizuku，自动应用会重试。</string>
+    <string name="notify_failed_error">应用已保存的设置失败，将会重试：%1$s</string>
+    <string name="allow_notifications">允许通知</string>
+    <string name="allow_notifications_hint">当自动应用跳过新 SIM 卡、某项设置未被接受或应用持续失败时通知您。</string>
 </resources>

@@ -42,11 +42,13 @@ class AutoApplyWorker(
 
         if (!repo.autoApplyEnabled) {
             BootLog.append(applicationContext, WORKER_TAG, "auto-apply disabled, dropping work")
+            AutoApplyNotifier.cancelFailed(applicationContext)
             return Result.success()
         }
 
         if (!awaitShizuku()) {
             BootLog.append(applicationContext, WORKER_TAG, "Shizuku unavailable, will retry with backoff")
+            notifyFailure(repo, applicationContext.getString(R.string.notify_failed_shizuku))
             return Result.retry()
         }
 
@@ -54,11 +56,26 @@ class AutoApplyWorker(
             val applied = applySettings(repo)
             repo.markApplied()
             BootLog.append(applicationContext, WORKER_TAG, "done, applied to $applied subscription(s)")
+            AutoApplyNotifier.cancelFailed(applicationContext)
             Result.success()
         } catch (e: Throwable) {
             BootLog.appendError(applicationContext, WORKER_TAG, "apply failed, will retry", e)
+            val reason = "${e.javaClass.simpleName}: ${e.message ?: ""}".take(MAX_REASON_CHARS)
+            notifyFailure(repo, applicationContext.getString(R.string.notify_failed_error, reason))
             Result.retry()
         }
+    }
+
+    /** One silent notification per boot, and only once the early retries have also failed. */
+    private fun notifyFailure(
+        repo: SettingsRepository,
+        reason: String,
+    ) {
+        val bootId = repo.currentBootId
+        if (!shouldNotifyFailure(runAttemptCount, bootId, repo.failureNotifiedBootId)) return
+        repo.failureNotifiedBootId = bootId
+        BootLog.append(applicationContext, WORKER_TAG, "attempt ${runAttemptCount + 1} failed, notifying (once per boot)")
+        AutoApplyNotifier.notifyFailed(applicationContext, reason)
     }
 
     /** True once the Shizuku binder is alive and our permission is granted. */
@@ -108,15 +125,12 @@ class AutoApplyWorker(
         }
 
         var applied = 0
+        var notAccepted = 0
         val failures = mutableListOf<String>()
-        for (subscription in subscriptions) {
-            val moder = SubscriptionModer(applicationContext, subscription.subscriptionId)
-            val slotIndex = subscription.simSlotIndex
-            val settings = repo.loadSlotSettings(slotIndex)
-            if (settings == null) {
-                BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: nothing saved, skipping")
-                continue
-            }
+        for (sim in resolveSims(applicationContext, repo, subscriptions)) {
+            val moder = SubscriptionModer(applicationContext, sim.subscriptionId)
+            val slotIndex = sim.slot
+            val settings = settingsFor(sim, repo) ?: continue
 
             ensurePersistentVoLTE(moder, settings, repo, slotIndex)?.let { failures += it }
 
@@ -133,12 +147,60 @@ class AutoApplyWorker(
                 failures += "slot $slotIndex: ${result.error}"
                 continue
             }
-            BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: applied and verified")
+            applyResultLines(slotIndex, result.changed, result.mismatched).forEach {
+                BootLog.append(applicationContext, WORKER_TAG, it)
+            }
+            notAccepted += result.mismatched.size
             applied++
             if (settings.voLTEEnabled || settings.voWiFiEnabled) logImsRegistration(moder, slotIndex)
         }
+        if (notAccepted > 0) {
+            AutoApplyNotifier.notifyNotAccepted(applicationContext, notAccepted)
+        } else if (applied > 0) {
+            AutoApplyNotifier.cancelNotAccepted(applicationContext)
+        }
         if (failures.isNotEmpty()) throw IllegalStateException(failures.joinToString("; "))
         return applied
+    }
+
+    /**
+     * The saved settings that belong to [sim]'s card, or null to leave it alone. Adopts an
+     * unbound bucket (settings from before SIM binding) for the card on the way.
+     */
+    private fun settingsFor(
+        sim: ResolvedSim,
+        repo: SettingsRepository,
+    ): SubscriptionSettings? {
+        val slotIndex = sim.slot
+        val id = shortIdentity(sim.identity)
+        if (!sim.awaitsChoice) AutoApplyNotifier.cancelNewSim(applicationContext, slotIndex)
+        when (val decision = sim.decision) {
+            is BindingDecision.Apply -> {
+                val settings = repo.loadSlotSettings(decision.fromSlot) ?: return null
+                if (decision.adopt && sim.identity != null) {
+                    repo.bindSlot(decision.fromSlot, sim.identity)
+                    BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: SIM $id adopts the settings saved for this slot")
+                } else if (decision.fromSlot != slotIndex) {
+                    BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: SIM $id moved, using its settings saved in slot ${decision.fromSlot}")
+                }
+                return settings
+            }
+            is BindingDecision.UnknownSim -> {
+                if (decision.foreignSettings) {
+                    BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: new SIM ($id), not configured, skipping")
+                    AutoApplyNotifier.notifyNewSim(applicationContext, slotIndex, sim.subscriptionId)
+                } else {
+                    BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: nothing saved, skipping")
+                }
+                return null
+            }
+            BindingDecision.NoIdentity -> {
+                BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: NoIdentity, SIM unreadable, using the settings saved for this slot")
+                return repo.loadSlotSettings(slotIndex).also {
+                    if (it == null) BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: nothing saved, skipping")
+                }
+            }
+        }
     }
 
     /**
@@ -213,6 +275,7 @@ class AutoApplyWorker(
         private const val IMS_DROP_WAIT_MS = 10_000L
         private const val IMS_WAIT_MS = 30_000L
         private const val IMS_POLL_MS = 1_000L
+        private const val MAX_REASON_CHARS = 200
 
         /**
          * Queues a re-apply. KEEP rather than REPLACE: repeated triggers (boot, package
