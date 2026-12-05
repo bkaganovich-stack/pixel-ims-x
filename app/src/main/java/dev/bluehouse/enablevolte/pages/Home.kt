@@ -66,6 +66,7 @@ import dev.bluehouse.enablevolte.migration.LegacyMigration
 import dev.bluehouse.enablevolte.parseReleaseTag
 import dev.bluehouse.enablevolte.releaseUrl
 import dev.bluehouse.enablevolte.resolveSims
+import dev.bluehouse.enablevolte.ui.theme.supportsDynamicColor
 import dev.bluehouse.enablevolte.uniqueName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,6 +81,8 @@ const val TAG = "HomeActivity:Home"
 fun Home(
     navController: NavController,
     subscriptions: List<SubscriptionInfo>,
+    useSystemColors: Boolean,
+    onUseSystemColorsChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val carrierModer = remember { CarrierModer(context) }
@@ -513,6 +516,22 @@ fun Home(
                     )
                 }
             }
+        }
+
+        // Only where the system has dynamic colors; below Android 12 the app palette is all there is.
+        if (supportsDynamicColor(VERSION.SDK_INT)) {
+            HeaderText(text = stringResource(R.string.appearance))
+            BooleanPropertyView(
+                label = stringResource(R.string.use_system_colors),
+                toggled = useSystemColors,
+            ) {
+                onUseSystemColorsChange(!useSystemColors)
+            }
+            Text(
+                text = stringResource(R.string.use_system_colors_hint),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.outline,
+            )
         }
 
         HeaderText(text = stringResource(R.string.automation))

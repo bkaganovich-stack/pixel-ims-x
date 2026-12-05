@@ -26,7 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -154,8 +153,10 @@ private fun CheckRow(
 ) {
     val (symbol, color) =
         when (check.status) {
-            CheckStatus.PASS -> "✓" to Color(0xFF2E7D32)
-            CheckStatus.WARN -> "!" to Color(0xFFB26A00)
+            // Theme colors, so both palettes and both light and dark stay readable;
+            // the symbol carries the meaning.
+            CheckStatus.PASS -> "✓" to MaterialTheme.colorScheme.primary
+            CheckStatus.WARN -> "!" to MaterialTheme.colorScheme.tertiary
             CheckStatus.FAIL -> "✕" to MaterialTheme.colorScheme.error
             CheckStatus.UNKNOWN -> "?" to MaterialTheme.colorScheme.outline
         }

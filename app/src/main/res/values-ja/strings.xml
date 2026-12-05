@@ -179,4 +179,7 @@
   <string name="notify_failed_error">保存された設定の適用に失敗しました。再試行されます: %1$s</string>
   <string name="allow_notifications">通知を許可</string>
   <string name="allow_notifications_hint">新しい SIM がスキップされたとき、設定が受け入れられなかったとき、適用が失敗し続けるときに通知します。</string>
+    <string name="appearance">外観</string>
+    <string name="use_system_colors">システムの色を使用</string>
+    <string name="use_system_colors_hint">壁紙の色に合わせます（Material You）。オフ：アプリ独自のモノクロ配色。</string>
 </resources>

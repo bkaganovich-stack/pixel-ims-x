@@ -25,6 +25,7 @@ class SettingsRepository(private val context: Context) {
         private const val KEY_LAST_APPLIED_FINGERPRINT = "last_applied_fingerprint"
         private const val KEY_FAILURE_NOTIFIED_BOOT_ID = "failure_notified_boot_id"
         private const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
+        private const val KEY_USE_SYSTEM_COLORS = "use_system_colors"
         private val EXPORT_VERSION = BuildConfig.VERSION_NAME
 
         private fun slotKey(slotIndex: Int, key: String) = "slot_${slotIndex}_$key"
@@ -59,6 +60,15 @@ class SettingsRepository(private val context: Context) {
     var autoApplyEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_APPLY_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_APPLY_ENABLED, value).apply()
+
+    /**
+     * Whether the UI takes the system's dynamic colors (Material You, Android 12+) rather than
+     * the app's own monochrome palette. Appearance belongs to the device, so it is not part of
+     * the settings file ([exportToJson]).
+     */
+    var useSystemColors: Boolean
+        get() = prefs.getBoolean(KEY_USE_SYSTEM_COLORS, true)
+        set(value) = prefs.edit().putBoolean(KEY_USE_SYSTEM_COLORS, value).apply()
 
     /**
      * Wall-clock time the device booted, stable for the whole boot session and different

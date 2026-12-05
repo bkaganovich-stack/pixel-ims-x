@@ -179,4 +179,7 @@
     <string name="notify_failed_error">应用已保存的设置失败，将会重试：%1$s</string>
     <string name="allow_notifications">允许通知</string>
     <string name="allow_notifications_hint">当自动应用跳过新 SIM 卡、某项设置未被接受或应用持续失败时通知您。</string>
+    <string name="appearance">外观</string>
+    <string name="use_system_colors">使用系统颜色</string>
+    <string name="use_system_colors_hint">跟随壁纸颜色（Material You）。关闭：使用应用自带的单色配色。</string>
 </resources>
