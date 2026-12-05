@@ -12,8 +12,8 @@ android {
         applicationId "io.github.bkaganovich_stack.pixelimsx"
         minSdk 28
         targetSdk 36
-        versionCode 30
-        versionName "2.3.0"
+        versionCode 31
+        versionName "2.3.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -81,7 +81,12 @@ dependencies {
 
     implementation "com.github.kittinunf.fuel:fuel:2.3.1"
     implementation "com.github.kittinunf.fuel:fuel-android:2.3.1"
-    implementation "com.github.kittinunf.fuel:fuel-json:2.3.1"
+    implementation("com.github.kittinunf.fuel:fuel-json:2.3.1") {
+        // Android has org.json built in. The library copy declares JSONException a
+        // RuntimeException (Android's is a checked Exception), and R8 built code for that
+        // hierarchy: the app then failed verification at launch (VerifyError, 2.3.0).
+        exclude group: 'org.json', module: 'json'
+    }
     implementation 'net.swiftzer.semver:semver:2.1.0'
     implementation 'androidx.work:work-runtime-ktx:2.10.1'
 }
