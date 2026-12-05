@@ -43,7 +43,7 @@ fun DumpedConfig(
     var dumpedConfig by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
 
-    val moder = SubscriptionModer(context, subId)
+    val moder = remember { SubscriptionModer(context, subId) }
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
 
@@ -56,36 +56,39 @@ fun DumpedConfig(
                     .map {
                         it.declaredFields.filter { field -> field.name != "KEY_PREFIX" && field.name.startsWith("KEY_") }
                     }.flatten()
+            // One fetch of the carrier config for all ~700 keys, not one per key.
             val sb =
-                fields.map {
-                    try {
-                        val split = it.name.split("_")
-                        val value = it.get(it) as String
-                        when (split.last()) {
-                            "BOOL", "BOOLEAN" -> "${it.name}: ${moder.getBooleanValue(value)}"
-                            "STRING" -> "${it.name}: ${moder.getStringValue(value)}"
-                            "STRINGS" -> "${it.name}: ${moder.getStringArrayValue(value).joinToString(",")}"
-                            "INT" -> "${it.name}: ${moder.getIntValue(value)}"
-                            "LONG" -> "${it.name}: ${moder.getLongValue(value)}"
-                            "ARRAY" -> {
-                                when (split[split.size - 2]) {
-                                    "INT" -> "${it.name}: [${moder.getIntArrayValue(value).joinToString(",")}]"
-                                    "BOOL", "BOOLEAN" -> "${it.name}: [${moder.getBooleanArrayValue(value).joinToString(",")}]"
-                                    "STRING" -> "${it.name}: [${moder.getStringArrayValue(value).joinToString(",")}]"
-                                    else -> "${it.name}: Unknown (${split[split.size - 2]}Array)"
+                moder.withConfigSnapshot {
+                    fields.map {
+                        try {
+                            val split = it.name.split("_")
+                            val value = it.get(it) as String
+                            when (split.last()) {
+                                "BOOL", "BOOLEAN" -> "${it.name}: ${moder.getBooleanValue(value)}"
+                                "STRING" -> "${it.name}: ${moder.getStringValue(value)}"
+                                "STRINGS" -> "${it.name}: ${moder.getStringArrayValue(value).joinToString(",")}"
+                                "INT" -> "${it.name}: ${moder.getIntValue(value)}"
+                                "LONG" -> "${it.name}: ${moder.getLongValue(value)}"
+                                "ARRAY" -> {
+                                    when (split[split.size - 2]) {
+                                        "INT" -> "${it.name}: [${moder.getIntArrayValue(value).joinToString(",")}]"
+                                        "BOOL", "BOOLEAN" -> "${it.name}: [${moder.getBooleanArrayValue(value).joinToString(",")}]"
+                                        "STRING" -> "${it.name}: [${moder.getStringArrayValue(value).joinToString(",")}]"
+                                        else -> "${it.name}: Unknown (${split[split.size - 2]}Array)"
+                                    }
+                                }
+                                else -> {
+                                    val anyVal = moder.getValue(value)
+                                    if (anyVal != null) {
+                                        "${it.name}: $anyVal"
+                                    } else {
+                                        "${it.name}: Unknown (${split.last()})"
+                                    }
                                 }
                             }
-                            else -> {
-                                val anyVal = moder.getValue(value)
-                                if (anyVal != null) {
-                                    "${it.name}: $anyVal"
-                                } else {
-                                    "${it.name}: Unknown (${split.last()})"
-                                }
-                            }
+                        } catch (e: NullPointerException) {
+                            "${it.name}: null"
                         }
-                    } catch (e: NullPointerException) {
-                        "${it.name}: null"
                     }
                 }
             dumpedConfig = sb.joinToString("\n")
