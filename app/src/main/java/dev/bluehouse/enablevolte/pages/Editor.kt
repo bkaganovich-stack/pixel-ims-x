@@ -414,7 +414,7 @@ fun Editor(subId: Int) {
             }
         }
 
-    val moder = SubscriptionModer(context, subId)
+    val moder = remember { SubscriptionModer(context, subId) }
 
     LaunchedEffect(true) {
         withContext(Dispatchers.Default) {
@@ -436,16 +436,19 @@ fun Editor(subId: Int) {
                     }
                 }.flatten()
             rowsToLoad = fields.size
+            // One fetch of the carrier config for all ~700 keys, not one per key.
             sections =
-                classes.map { cls ->
-                    Section(
-                        name = cls.simpleName,
-                        rows =
-                            cls.declaredFields.filter { field -> field.name != "KEY_PREFIX" && field.name.startsWith("KEY_") }.map {
-                                rowsLoaded += 1
-                                fieldToDataRow(moder, it)
-                            },
-                    )
+                moder.withConfigSnapshot {
+                    classes.map { cls ->
+                        Section(
+                            name = cls.simpleName,
+                            rows =
+                                cls.declaredFields.filter { field -> field.name != "KEY_PREFIX" && field.name.startsWith("KEY_") }.map {
+                                    rowsLoaded += 1
+                                    fieldToDataRow(moder, it)
+                                },
+                        )
+                    }
                 }
             loading = false
         }

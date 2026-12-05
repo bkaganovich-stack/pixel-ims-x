@@ -178,62 +178,65 @@ fun Config(
     // Must be declared before the launcher lambdas that reference it.
     fun loadFlags() {
         Log.d(TAG, "loadFlags")
-        simSlotIndex = try { moder.simSlotIndex } catch (e: Exception) { -1 }
-        // App-side choices with no single carrier config key behind them: keep what was saved.
-        val saved = if (storageSlot >= 0 && !awaitsChoice) repo.loadSlotSettings(storageSlot) else null
-        preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true
-        ussdOverIms = saved?.ussdOverIms
-        smsOverIms = saved?.smsOverIms
-        liveSmsOverIms =
-            VERSION.SDK_INT >= VERSION_CODES.S &&
-            try {
-                moder.isSmsOverImsConfigured
-            } catch (e: Exception) {
-                false
-            }
-        liveUssdOverIms =
-            VERSION.SDK_INT >= VERSION_CODES.S &&
-            try {
-                moder.isUssdOverImsConfigured
-            } catch (e: Exception) {
-                false
-            }
-        voLTEEnabled = moder.isVoLteConfigEnabled
-        persistentVoLTE =
-            VERSION.SDK_INT >= VERSION_CODES.S &&
-            try {
-                moder.isVoImsOptInEnabled
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not read VoIMS opt-in", e)
-                false
-            }
-        voNREnabled = VERSION.SDK_INT >= VERSION_CODES.UPSIDE_DOWN_CAKE && moder.isVoNrConfigEnabled
-        nrSAEnabled = VERSION.SDK_INT >= VERSION_CODES.S && moder.isNRConfigEnabled
-        crossSIMEnabled = moder.isCrossSIMConfigEnabled
-        voWiFiEnabled = moder.isVoWifiConfigEnabled
-        voWiFiEnabledWhileRoaming = moder.isVoWifiWhileRoamingEnabled
-        showIMSinSIMInfo = VERSION.SDK_INT >= VERSION_CODES.R && moder.showIMSinSIMInfo
-        allowAddingAPNs = moder.allowAddingAPNs
-        showVoWifiMode = VERSION.SDK_INT >= VERSION_CODES.R && moder.showVoWifiMode
-        showVoWifiRoamingMode = VERSION.SDK_INT >= VERSION_CODES.R && moder.showVoWifiRoamingMode
-        wfcSpnFormatIndex = moder.wfcSpnFormatIndex
-        showVoWifiIcon = moder.showVoWifiIcon
-        alwaysDataRATIcon = VERSION.SDK_INT >= VERSION_CODES.R && moder.alwaysDataRATIcon
-        supportWfcWifiOnly = moder.supportWfcWifiOnly
-        vtEnabled = moder.isVtConfigEnabled
-        ssOverUtEnabled = moder.ssOverUtEnabled
-        ssOverCDMAEnabled = moder.ssOverCDMAEnabled
-        show4GForLteEnabled = VERSION.SDK_INT >= VERSION_CODES.R && moder.isShow4GForLteEnabled
-        hideEnhancedDataIconEnabled = VERSION.SDK_INT >= VERSION_CODES.R && moder.isHideEnhancedDataIconEnabled
-        is4GPlusEnabled = moder.is4GPlusEnabled
-        configuredUserAgent =
-            try {
-                moder.userAgentConfig
-            } catch (e: java.lang.NullPointerException) {
-                null
-            }
-        // Persist whatever the system currently reports
-        saveCurrentSettings()
+        // One fetch of the carrier config for all the reads below, not one per key.
+        moder.withConfigSnapshot {
+            simSlotIndex = try { moder.simSlotIndex } catch (e: Exception) { -1 }
+            // App-side choices with no single carrier config key behind them: keep what was saved.
+            val saved = if (storageSlot >= 0 && !awaitsChoice) repo.loadSlotSettings(storageSlot) else null
+            preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true
+            ussdOverIms = saved?.ussdOverIms
+            smsOverIms = saved?.smsOverIms
+            liveSmsOverIms =
+                VERSION.SDK_INT >= VERSION_CODES.S &&
+                try {
+                    moder.isSmsOverImsConfigured
+                } catch (e: Exception) {
+                    false
+                }
+            liveUssdOverIms =
+                VERSION.SDK_INT >= VERSION_CODES.S &&
+                try {
+                    moder.isUssdOverImsConfigured
+                } catch (e: Exception) {
+                    false
+                }
+            voLTEEnabled = moder.isVoLteConfigEnabled
+            persistentVoLTE =
+                VERSION.SDK_INT >= VERSION_CODES.S &&
+                try {
+                    moder.isVoImsOptInEnabled
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not read VoIMS opt-in", e)
+                    false
+                }
+            voNREnabled = VERSION.SDK_INT >= VERSION_CODES.UPSIDE_DOWN_CAKE && moder.isVoNrConfigEnabled
+            nrSAEnabled = VERSION.SDK_INT >= VERSION_CODES.S && moder.isNRConfigEnabled
+            crossSIMEnabled = moder.isCrossSIMConfigEnabled
+            voWiFiEnabled = moder.isVoWifiConfigEnabled
+            voWiFiEnabledWhileRoaming = moder.isVoWifiWhileRoamingEnabled
+            showIMSinSIMInfo = VERSION.SDK_INT >= VERSION_CODES.R && moder.showIMSinSIMInfo
+            allowAddingAPNs = moder.allowAddingAPNs
+            showVoWifiMode = VERSION.SDK_INT >= VERSION_CODES.R && moder.showVoWifiMode
+            showVoWifiRoamingMode = VERSION.SDK_INT >= VERSION_CODES.R && moder.showVoWifiRoamingMode
+            wfcSpnFormatIndex = moder.wfcSpnFormatIndex
+            showVoWifiIcon = moder.showVoWifiIcon
+            alwaysDataRATIcon = VERSION.SDK_INT >= VERSION_CODES.R && moder.alwaysDataRATIcon
+            supportWfcWifiOnly = moder.supportWfcWifiOnly
+            vtEnabled = moder.isVtConfigEnabled
+            ssOverUtEnabled = moder.ssOverUtEnabled
+            ssOverCDMAEnabled = moder.ssOverCDMAEnabled
+            show4GForLteEnabled = VERSION.SDK_INT >= VERSION_CODES.R && moder.isShow4GForLteEnabled
+            hideEnhancedDataIconEnabled = VERSION.SDK_INT >= VERSION_CODES.R && moder.isHideEnhancedDataIconEnabled
+            is4GPlusEnabled = moder.is4GPlusEnabled
+            configuredUserAgent =
+                try {
+                    moder.userAgentConfig
+                } catch (e: java.lang.NullPointerException) {
+                    null
+                }
+            // Persist whatever the system currently reports
+            saveCurrentSettings()
+        }
     }
 
     // After a reboot the saved settings may not be back yet: auto-apply waits for Shizuku

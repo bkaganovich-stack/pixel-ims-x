@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,7 +54,10 @@ import dev.bluehouse.enablevolte.pages.DumpedConfig
 import dev.bluehouse.enablevolte.pages.Editor
 import dev.bluehouse.enablevolte.pages.Home
 import dev.bluehouse.enablevolte.ui.theme.EnableVoLTETheme
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import java.lang.IllegalStateException
 
@@ -87,12 +91,16 @@ private val simRoutes = setOf(CONFIG_ROUTE, CONFIG_DUMP_ROUTE, CONFIG_EDIT_ROUTE
 
 val NavBackStackEntry.subIdArg: Int get() = this.arguments?.getInt(SUB_ID_ARG, -1) ?: -1
 
+/** The one background load of a kind that may be running. */
+private class LoadSlot {
+    var job: Job? = null
+}
+
 class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        HiddenApiBypass.addHiddenApiExemptions("L")
-        HiddenApiBypass.addHiddenApiExemptions("I")
+        // Hidden API exemptions are added once per process, in PixelImsApplication.onCreate.
 
         setContent {
             EnableVoLTETheme {
@@ -113,7 +121,8 @@ class HomeActivity : ComponentActivity() {
 fun PixelIMSApp() {
     val context = LocalContext.current
     val navController = rememberNavController()
-    val carrierModer = CarrierModer(context)
+    val carrierModer = remember { CarrierModer(context) }
+    val scope = rememberCoroutineScope()
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
 
     // Not saveable: reloaded on every ON_CREATE, and keeping it out of the saved state keeps
@@ -127,11 +136,35 @@ fun PixelIMSApp() {
     // back stack is gated correctly on the very first frame.
     var shizukuGranted by remember { mutableStateOf(isShizukuPermissionGranted()) }
 
+    // The SIM list comes over Binder through Shizuku: read it off the main thread, one load at
+    // a time (ON_CREATE and the ON_RESUME right after it would otherwise read it twice).
+    // Not state: which load is running must not recompose anything.
+    val subscriptionsLoad = remember { LoadSlot() }
+
+    fun reloadSubscriptions() {
+        if (subscriptionsLoad.job?.isActive == true) return
+        subscriptionsLoad.job =
+            scope.launch {
+                val loaded =
+                    withContext(Dispatchers.IO) {
+                        try {
+                            carrierModer.subscriptions
+                        } catch (e: IllegalStateException) {
+                            Log.w(dev.bluehouse.enablevolte.pages.TAG, "Could not load subscriptions", e)
+                            null
+                        }
+                    }
+                if (loaded != null && shizukuGranted) {
+                    subscriptions = loaded
+                    subscriptionsLoaded = true
+                }
+            }
+    }
+
     fun onShizukuGranted() {
         Log.d(dev.bluehouse.enablevolte.pages.TAG, "Shizuku granted")
         shizukuGranted = true
-        subscriptions = carrierModer.subscriptions
-        subscriptionsLoaded = true
+        reloadSubscriptions()
     }
 
     fun loadApplication() {
@@ -145,10 +178,7 @@ fun PixelIMSApp() {
                     subscriptionsLoaded = false
                     Shizuku.addRequestPermissionResultListener { _, grantResult ->
                         if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                            try {
-                                onShizukuGranted()
-                            } catch (_: IllegalStateException) {
-                            }
+                            onShizukuGranted()
                         }
                     }
                 }
@@ -156,6 +186,7 @@ fun PixelIMSApp() {
                     shizukuGranted = false
                     subscriptionsLoaded = false
                     subscriptions = listOf()
+                    subscriptionsLoad.job?.cancel()
                 }
             }
         } catch (_: IllegalStateException) {
@@ -168,12 +199,7 @@ fun PixelIMSApp() {
         } else if (event == Lifecycle.Event.ON_RESUME && shizukuGranted) {
             // SIMs may have changed while we were in the background ("Reset mobile network
             // settings" restarts the phone process); refresh the tabs.
-            try {
-                subscriptions = carrierModer.subscriptions
-                subscriptionsLoaded = true
-            } catch (e: IllegalStateException) {
-                Log.w(dev.bluehouse.enablevolte.pages.TAG, "Could not reload subscriptions", e)
-            }
+            reloadSubscriptions()
         }
     }
     // A tapped auto-apply notification may ask for one SIM's screen. Opened once the SIM list
@@ -321,7 +347,7 @@ fun PixelIMSApp() {
         NavHost(navController, startDestination = HOME_ROUTE, Modifier.padding(innerPadding)) {
             val subIdArguments = listOf(navArgument(SUB_ID_ARG) { type = NavType.IntType })
             composable(HOME_ROUTE, context.resources.getString(R.string.home)) {
-                Home(navController)
+                Home(navController, subscriptions)
             }
             composable(CONFIG_ROUTE, context.resources.getString(R.string.sim_config), subIdArguments) {
                 val subId = it.subIdArg

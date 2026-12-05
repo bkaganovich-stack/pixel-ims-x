@@ -77,23 +77,31 @@ const val TAG = "HomeActivity:Home"
 
 @Suppress("ktlint:standard:function-naming")
 @Composable
-fun Home(navController: NavController) {
-    val carrierModer = CarrierModer(LocalContext.current)
+fun Home(
+    navController: NavController,
+    subscriptions: List<SubscriptionInfo>,
+) {
     val context = LocalContext.current
+    val carrierModer = remember { CarrierModer(context) }
     val scrollState = rememberScrollState()
-    val repo = SettingsRepository(context)
+    val repo = remember { SettingsRepository(context) }
     val scope = rememberCoroutineScope()
 
     var shizukuEnabled by rememberSaveable { mutableStateOf(false) }
     var shizukuGranted by rememberSaveable { mutableStateOf(false) }
-    var subscriptions by remember { mutableStateOf(listOf<SubscriptionInfo>()) }
     var deviceIMSEnabled by rememberSaveable { mutableStateOf(false) }
     var autoApplyEnabled by rememberSaveable { mutableStateOf(repo.autoApplyEnabled) }
     var notificationsAllowed by remember { mutableStateOf(AutoApplyNotifier.hasPermission(context)) }
     // Not saveable: the boot log can be large and is cheap to re-read (upstream #489).
-    var bootLogText by remember { mutableStateOf(BootLog.readNewestFirst(context)) }
+    // Read on the IO dispatcher; the first ON_RESUME fills it in.
+    var bootLogText by remember { mutableStateOf("") }
 
-    var isIMSRegistered by remember { mutableStateOf(listOf<Boolean?>()) }
+    fun reloadBootLog() {
+        scope.launch { bootLogText = withContext(Dispatchers.IO) { BootLog.readNewestFirst(context) } }
+    }
+
+    // By subId; a SIM missing from the map (not checked yet, or the check failed) shows "Unknown".
+    var isIMSRegistered by remember { mutableStateOf(mapOf<Int, Boolean?>()) }
     var conflicts by remember { mutableStateOf(listOf<ConflictDetector.Conflict>()) }
     var newerVersion by rememberSaveable { mutableStateOf("") }
 
@@ -109,7 +117,7 @@ fun Home(navController: NavController) {
             legacy = LegacyMigration.detect(context)
             legacyVersion = LegacyMigration.legacyVersion(context)
             // Auto-apply runs in the background while this screen stays alive; show what it wrote.
-            bootLogText = BootLog.readNewestFirst(context)
+            reloadBootLog()
         }
     }
 
@@ -138,32 +146,47 @@ fun Home(navController: NavController) {
                     migrationMessage = context.getString(R.string.legacy_failed, e.message ?: e.javaClass.simpleName)
                 }
             autoApplyEnabled = repo.autoApplyEnabled
-            bootLogText = BootLog.readNewestFirst(context)
+            reloadBootLog()
             legacy = LegacyMigration.detect(context)
             legacyVersion = LegacyMigration.legacyVersion(context)
             migrating = false
         }
     }
 
-    fun loadFlags() {
-        shizukuGranted = true
-        subscriptions = carrierModer.subscriptions
+    // The SIM list itself is loaded by PixelIMSApp and passed in. Each IMS check is a Binder
+    // call through Shizuku, so they run on the IO dispatcher.
+    suspend fun refreshImsStatus(sims: List<SubscriptionInfo>) {
         deviceIMSEnabled = carrierModer.deviceSupportsIMS
-
-        if (subscriptions.isNotEmpty() && deviceIMSEnabled) {
-            isIMSRegistered = subscriptions.map { SubscriptionModer(context, it.subscriptionId).isIMSRegistered }
+        if (sims.isEmpty() || !deviceIMSEnabled) {
+            isIMSRegistered = mapOf()
+            return
         }
+        isIMSRegistered =
+            withContext(Dispatchers.IO) {
+                sims.associate { sim ->
+                    sim.subscriptionId to
+                        try {
+                            SubscriptionModer(context, sim.subscriptionId).isIMSRegistered
+                        } catch (e: IllegalStateException) {
+                            Log.w(TAG, "Could not read IMS status of sub ${sim.subscriptionId}", e)
+                            null
+                        }
+                }
+            }
     }
 
-    // The SIM list can change while we are in the background, e.g. "Reset mobile network
-    // settings" restarts the phone process. Reload it on the way back.
+    // A new SIM list (PixelIMSApp reloads it on every ON_RESUME) or a fresh grant.
+    LaunchedEffect(shizukuGranted, subscriptions) {
+        if (!shizukuGranted) return@LaunchedEffect
+        refreshImsStatus(subscriptions)
+        val subIds = subscriptions.map { it.subscriptionId }
+        conflicts = withContext(Dispatchers.IO) { ConflictDetector.detect(context, subIds) }
+    }
+
+    // Registration changes without the SIM list changing; check again on the way back.
     OnLifecycleEvent { _, event ->
         if (event == Lifecycle.Event.ON_RESUME && shizukuGranted) {
-            try {
-                loadFlags()
-            } catch (e: IllegalStateException) {
-                Log.w(TAG, "Could not reload subscriptions", e)
-            }
+            scope.launch { refreshImsStatus(subscriptions) }
         }
     }
 
@@ -180,43 +203,44 @@ fun Home(navController: NavController) {
                 val slot = sim.storageSlot
                 // App-side choices with no single carrier config key behind them: keep what was saved.
                 val saved = repo.loadSlotSettings(slot)
-                repo.saveSlotSettings(
-                    slot,
-                    SubscriptionSettings(
-                        voLTEEnabled = moder.isVoLteConfigEnabled,
-                        persistentVoLTE =
-                            VERSION.SDK_INT >= VERSION_CODES.S &&
-                                try {
-                                    moder.isVoImsOptInEnabled
-                                } catch (e: Exception) {
-                                    false
-                                },
-                        voNREnabled = VERSION.SDK_INT >= VERSION_CODES.UPSIDE_DOWN_CAKE && moder.isVoNrConfigEnabled,
-                        nrSAEnabled = VERSION.SDK_INT >= VERSION_CODES.S && moder.isNRConfigEnabled,
-                        crossSIMEnabled = moder.isCrossSIMConfigEnabled,
-                        voWiFiEnabled = moder.isVoWifiConfigEnabled,
-                        voWiFiEnabledWhileRoaming = moder.isVoWifiWhileRoamingEnabled,
-                        showIMSinSIMInfo = VERSION.SDK_INT >= VERSION_CODES.R && moder.showIMSinSIMInfo,
-                        allowAddingAPNs = moder.allowAddingAPNs,
-                        showVoWifiMode = VERSION.SDK_INT >= VERSION_CODES.R && moder.showVoWifiMode,
-                        showVoWifiRoamingMode = VERSION.SDK_INT >= VERSION_CODES.R && moder.showVoWifiRoamingMode,
-                        wfcSpnFormatIndex = moder.wfcSpnFormatIndex,
-                        showVoWifiIcon = moder.showVoWifiIcon,
-                        alwaysDataRATIcon = VERSION.SDK_INT >= VERSION_CODES.R && moder.alwaysDataRATIcon,
-                        supportWfcWifiOnly = moder.supportWfcWifiOnly,
-                        vtEnabled = moder.isVtConfigEnabled,
-                        ssOverUtEnabled = moder.ssOverUtEnabled,
-                        ssOverCDMAEnabled = moder.ssOverCDMAEnabled,
-                        show4GForLteEnabled = VERSION.SDK_INT >= VERSION_CODES.R && moder.isShow4GForLteEnabled,
-                        hideEnhancedDataIconEnabled = VERSION.SDK_INT >= VERSION_CODES.R && moder.isHideEnhancedDataIconEnabled,
-                        is4GPlusEnabled = moder.is4GPlusEnabled,
-                        userAgent = try { moder.userAgentConfig } catch (e: Exception) { "" } ?: "",
-                        preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true,
-                        ussdOverIms = saved?.ussdOverIms,
-                        smsOverIms = saved?.smsOverIms,
-                    ),
-                    sim.identity,
-                )
+                // One fetch of the carrier config for all the reads below, not one per key.
+                val current =
+                    moder.withConfigSnapshot {
+                        SubscriptionSettings(
+                            voLTEEnabled = moder.isVoLteConfigEnabled,
+                            persistentVoLTE =
+                                VERSION.SDK_INT >= VERSION_CODES.S &&
+                                    try {
+                                        moder.isVoImsOptInEnabled
+                                    } catch (e: Exception) {
+                                        false
+                                    },
+                            voNREnabled = VERSION.SDK_INT >= VERSION_CODES.UPSIDE_DOWN_CAKE && moder.isVoNrConfigEnabled,
+                            nrSAEnabled = VERSION.SDK_INT >= VERSION_CODES.S && moder.isNRConfigEnabled,
+                            crossSIMEnabled = moder.isCrossSIMConfigEnabled,
+                            voWiFiEnabled = moder.isVoWifiConfigEnabled,
+                            voWiFiEnabledWhileRoaming = moder.isVoWifiWhileRoamingEnabled,
+                            showIMSinSIMInfo = VERSION.SDK_INT >= VERSION_CODES.R && moder.showIMSinSIMInfo,
+                            allowAddingAPNs = moder.allowAddingAPNs,
+                            showVoWifiMode = VERSION.SDK_INT >= VERSION_CODES.R && moder.showVoWifiMode,
+                            showVoWifiRoamingMode = VERSION.SDK_INT >= VERSION_CODES.R && moder.showVoWifiRoamingMode,
+                            wfcSpnFormatIndex = moder.wfcSpnFormatIndex,
+                            showVoWifiIcon = moder.showVoWifiIcon,
+                            alwaysDataRATIcon = VERSION.SDK_INT >= VERSION_CODES.R && moder.alwaysDataRATIcon,
+                            supportWfcWifiOnly = moder.supportWfcWifiOnly,
+                            vtEnabled = moder.isVtConfigEnabled,
+                            ssOverUtEnabled = moder.ssOverUtEnabled,
+                            ssOverCDMAEnabled = moder.ssOverCDMAEnabled,
+                            show4GForLteEnabled = VERSION.SDK_INT >= VERSION_CODES.R && moder.isShow4GForLteEnabled,
+                            hideEnhancedDataIconEnabled = VERSION.SDK_INT >= VERSION_CODES.R && moder.isHideEnhancedDataIconEnabled,
+                            is4GPlusEnabled = moder.is4GPlusEnabled,
+                            userAgent = try { moder.userAgentConfig } catch (e: Exception) { "" } ?: "",
+                            preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true,
+                            ussdOverIms = saved?.ussdOverIms,
+                            smsOverIms = saved?.smsOverIms,
+                        )
+                    }
+                repo.saveSlotSettings(slot, current, sim.identity)
                 Log.d(TAG, "Saved settings for slot $slot (subId=${sim.subscriptionId})")
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to save settings for sub ${sim.subscriptionId}", e)
@@ -342,15 +366,14 @@ fun Home(navController: NavController) {
             when (checkShizukuPermission(0)) {
                 ShizukuStatus.GRANTED -> {
                     shizukuEnabled = true
-                    loadFlags()
-                    val subIds = subscriptions.map { it.subscriptionId }
-                    conflicts = withContext(Dispatchers.IO) { ConflictDetector.detect(context, subIds) }
+                    // IMS status and conflicts follow in the LaunchedEffect keyed on this.
+                    shizukuGranted = true
                 }
                 ShizukuStatus.NOT_GRANTED -> {
                     shizukuEnabled = true
                     Shizuku.addRequestPermissionResultListener { _, grantResult ->
                         if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                            loadFlags()
+                            shizukuGranted = true
                         }
                     }
                 }
@@ -455,10 +478,10 @@ fun Home(navController: NavController) {
         BooleanPropertyView(label = stringResource(R.string.sim_detected), toggled = subscriptions.isNotEmpty())
         BooleanPropertyView(label = stringResource(R.string.volte_supported_by_device), toggled = deviceIMSEnabled)
 
-        for (idx in subscriptions.indices) {
+        for (sim in subscriptions) {
             // null (not loaded yet, or no IMS check variant works on this build) renders as "Unknown"
-            val isRegistered = isIMSRegistered.getOrNull(idx)
-            HeaderText(text = stringResource(R.string.ims_status_for, subscriptions[idx].uniqueName))
+            val isRegistered = isIMSRegistered[sim.subscriptionId]
+            HeaderText(text = stringResource(R.string.ims_status_for, sim.uniqueName))
             BooleanPropertyView(
                 label = stringResource(R.string.ims_status),
                 toggled = isRegistered,
@@ -540,7 +563,7 @@ fun Home(navController: NavController) {
         HeaderText(text = stringResource(R.string.boot_log_section))
         // Toolbar: Refresh / Copy / Clear
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = { bootLogText = BootLog.readNewestFirst(context) }) {
+            TextButton(onClick = { reloadBootLog() }) {
                 Text(stringResource(R.string.boot_log_refresh))
             }
             TextButton(onClick = {
@@ -551,9 +574,14 @@ fun Home(navController: NavController) {
                 Text(stringResource(R.string.boot_log_copy))
             }
             TextButton(onClick = {
-                BootLog.clear(context)
-                bootLogText = BootLog.readNewestFirst(context)
-                Toast.makeText(context, context.getString(R.string.boot_log_cleared), Toast.LENGTH_SHORT).show()
+                scope.launch {
+                    bootLogText =
+                        withContext(Dispatchers.IO) {
+                            BootLog.clear(context)
+                            BootLog.readNewestFirst(context)
+                        }
+                    Toast.makeText(context, context.getString(R.string.boot_log_cleared), Toast.LENGTH_SHORT).show()
+                }
             }) {
                 Text(stringResource(R.string.boot_log_clear))
             }

@@ -202,6 +202,19 @@ class SubscriptionModer(
     @Suppress("ktlint:standard:property-naming")
     private val TAG = "CarrierModer"
 
+    /** This SIM's whole carrier config, shared by the reads inside [withConfigSnapshot]. */
+    private val configSnapshot =
+        ScopedSnapshot {
+            val loader = this.loadCachedInterface { carrierConfigLoader }
+            loader.getConfigForSubIdWithFeature(subscriptionId, loader.defaultCarrierServicePackageName, "")
+        }
+
+    /**
+     * Runs [block] with one fetch of the carrier config for all the config getters it calls
+     * (two IPC calls instead of two per key). Only for reads: see [ScopedSnapshot].
+     */
+    fun <R> withConfigSnapshot(block: () -> R): R = configSnapshot.use(block)
+
     /**
      * Before the 2025-10 security patch the loader accepted overrideConfig from the shell
      * uid directly; from then on it has to come from our own uid holding the shell's
@@ -602,38 +615,42 @@ class SubscriptionModer(
      */
     fun matchesSettings(settings: SubscriptionSettings): Boolean =
         try {
-            val vonrMatches =
-                Build.VERSION.SDK_INT < VERSION_CODES.UPSIDE_DOWN_CAKE ||
-                    isVoNrConfigEnabled == settings.voNREnabled
-            val nrMatches =
-                Build.VERSION.SDK_INT < VERSION_CODES.S ||
-                    isNRConfigEnabled == settings.nrSAEnabled
-            // The phone process can put the per-SIM flag back to 0 on its own, so a boot
-            // where only that flag drifted still needs an apply.
-            val crossSimMatches =
-                Build.VERSION.SDK_INT < VERSION_CODES.TIRAMISU ||
-                    (
-                        isCrossSIMConfigEnabled == settings.crossSIMEnabled &&
-                            (!settings.crossSIMEnabled || isCrossSimUserFlagEnabled != false)
-                    )
-
-            isVoLteConfigEnabled == settings.voLTEEnabled &&
-                vonrMatches &&
-                nrMatches &&
-                crossSimMatches &&
-                isVoWifiConfigEnabled == settings.voWiFiEnabled &&
-                isVoWifiWhileRoamingEnabled == settings.voWiFiEnabledWhileRoaming &&
-                isVtConfigEnabled == settings.vtEnabled &&
-                supportWfcWifiOnly == settings.supportWfcWifiOnly &&
-                ssOverUtEnabled == settings.ssOverUtEnabled &&
-                ssOverCDMAEnabled == settings.ssOverCDMAEnabled &&
-                is4GPlusEnabled == settings.is4GPlusEnabled &&
-                wfcSpnFormatIndex == settings.wfcSpnFormatIndex &&
-                imsExtrasMatch(buildImsExtras(settings, Build.VERSION.SDK_INT)) { getValue(it) }
+            withConfigSnapshot { configMatches(settings) }
         } catch (e: Throwable) {
             Log.d(TAG, "matchesSettings: could not read config, assuming mismatch", e)
             false
         }
+
+    private fun configMatches(settings: SubscriptionSettings): Boolean {
+        val vonrMatches =
+            Build.VERSION.SDK_INT < VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                isVoNrConfigEnabled == settings.voNREnabled
+        val nrMatches =
+            Build.VERSION.SDK_INT < VERSION_CODES.S ||
+                isNRConfigEnabled == settings.nrSAEnabled
+        // The phone process can put the per-SIM flag back to 0 on its own, so a boot
+        // where only that flag drifted still needs an apply.
+        val crossSimMatches =
+            Build.VERSION.SDK_INT < VERSION_CODES.TIRAMISU ||
+                (
+                    isCrossSIMConfigEnabled == settings.crossSIMEnabled &&
+                        (!settings.crossSIMEnabled || isCrossSimUserFlagEnabled != false)
+                )
+
+        return isVoLteConfigEnabled == settings.voLTEEnabled &&
+            vonrMatches &&
+            nrMatches &&
+            crossSimMatches &&
+            isVoWifiConfigEnabled == settings.voWiFiEnabled &&
+            isVoWifiWhileRoamingEnabled == settings.voWiFiEnabledWhileRoaming &&
+            isVtConfigEnabled == settings.vtEnabled &&
+            supportWfcWifiOnly == settings.supportWfcWifiOnly &&
+            ssOverUtEnabled == settings.ssOverUtEnabled &&
+            ssOverCDMAEnabled == settings.ssOverCDMAEnabled &&
+            is4GPlusEnabled == settings.is4GPlusEnabled &&
+            wfcSpnFormatIndex == settings.wfcSpnFormatIndex &&
+            imsExtrasMatch(buildImsExtras(settings, Build.VERSION.SDK_INT)) { getValue(it) }
+    }
 
     // ── Backup calling (cross-SIM calling) ───────────────────────────────────
     //
@@ -933,9 +950,7 @@ class SubscriptionModer(
         if (subscriptionId < 0) {
             return ""
         }
-        val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-
-        val config = iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
+        val config = configSnapshot.get()
         return config.getString(key)
     }
 
@@ -945,9 +960,7 @@ class SubscriptionModer(
         if (subscriptionId < 0) {
             return false
         }
-        val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-
-        val config = iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
+        val config = configSnapshot.get()
         return config.getBoolean(key)
     }
 
@@ -957,9 +970,7 @@ class SubscriptionModer(
         if (subscriptionId < 0) {
             return -1
         }
-        val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-
-        val config = iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
+        val config = configSnapshot.get()
         return config.getInt(key)
     }
 
@@ -969,9 +980,7 @@ class SubscriptionModer(
         if (subscriptionId < 0) {
             return -1
         }
-        val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-
-        val config = iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
+        val config = configSnapshot.get()
         return config.getLong(key)
     }
 
@@ -981,9 +990,7 @@ class SubscriptionModer(
         if (subscriptionId < 0) {
             return booleanArrayOf()
         }
-        val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-
-        val config = iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
+        val config = configSnapshot.get()
         return config.getBooleanArray(key) ?: BooleanArray(0)
     }
 
@@ -993,9 +1000,7 @@ class SubscriptionModer(
         if (subscriptionId < 0) {
             return intArrayOf()
         }
-        val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-
-        val config = iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
+        val config = configSnapshot.get()
         return config.getIntArray(key) ?: IntArray(0)
     }
 
@@ -1005,9 +1010,7 @@ class SubscriptionModer(
         if (subscriptionId < 0) {
             return longArrayOf()
         }
-        val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-
-        val config = iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
+        val config = configSnapshot.get()
         return config.getLongArray(key) ?: LongArray(0)
     }
 
@@ -1017,9 +1020,7 @@ class SubscriptionModer(
         if (subscriptionId < 0) {
             return arrayOf()
         }
-        val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-
-        val config = iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
+        val config = configSnapshot.get()
         return config.getStringArray(key) ?: emptyArray()
     }
 
@@ -1029,9 +1030,7 @@ class SubscriptionModer(
         if (subscriptionId < 0) {
             return null
         }
-        val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-
-        val config = iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
+        val config = configSnapshot.get()
         return config.get(key)
     }
 
