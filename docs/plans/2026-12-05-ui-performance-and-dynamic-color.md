@@ -85,6 +85,8 @@
 - `DumpedConfig`: `LazyColumn` по строкам вместо одного `Text`.
 - `Editor`: `items(section.rows, key = { it.field.name })`; фильтр по `snapshotFlow { searchKeyword }.debounce(150)` на `Dispatchers.Default`.
 - Убрать повтор `HiddenApiBypass` из `HomeActivity` (оставить комментарий, что это делает `PixelImsApplication`) и `statusBarColor` из темы.
+- Сделано (2026-12-05, ветка `perf/compose-cleanup`): `remember` для `SettingsRepository` в `Config` (остальные экраны получили `remember` в #31); «Дамп конфига» — `LazyColumn` по строкам, долгое нажатие по-прежнему копирует весь дамп; в «Режиме эксперта» у заголовков и строк ключи (`класс/поле`). Повтор `HiddenApiBypass` убран в #31, `statusBarColor` — в #32.
+- Не сделано: фильтр «Режима эксперта» с задержкой на фоновом потоке (P11). Это ~900 сравнений строк на символ, меньше миллисекунды, и `remember(sections, searchKeyword)` уже не пересчитывает без изменений; задержка только замедлила бы отклик.
 
 #### Шаг 5. R8 и baseline profile (P13, P15) — отдельный релиз
 - `minifyEnabled true`, `shrinkResources true`. Правила keep: AIDL `IPrivilegedService` и его реализация, `BrokerInstrumentation`, `LegacyExportInstrumentation` (запускаются по имени из манифеста/`am instrument`), классы, которые достаются рефлексией в `ImsRegistrationCheck`, `-dontwarn` для скрытых API из патченного `android.jar`, `-keepattributes SourceFile,LineNumberTable` для читаемых трасс в журнале загрузки.
