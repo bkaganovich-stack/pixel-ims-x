@@ -244,6 +244,8 @@ This fork is based on the Android 16 QPR2 Beta 3 fix branch by [tdrkDev](https:/
 * **Write verification** (2.2.0) — after applying, the app reads the configuration back and writes to the log on the **Home** tab which values changed and whether the system accepted all of them ("applied and verified"). Keys the system did not accept show up in the log and in a toast.
 * **Auto-apply notifications** (2.2.0) — a silent notification when auto-apply skipped a new SIM, when the system did not accept some settings, or when applying keeps failing (not before the third attempt, and at most once per boot). The notification permission is asked for when you turn auto-apply on; without it everything works, just without notifications.
 * **IMS reset at most once per 2.2 s** (2.2.1) — two IMS resets less than a second apart left a Pixel 11 unable to send SMS until reboot. Now every reset (switches, button, tiles, auto-apply) waits until 2.2 s have passed since the last reset of that slot, and a request made while a reset is still queued joins it. The switches on the SIM screen restart IMS once, 2 s after the last tap.
+* **System colors or the app's own palette** (2.3.0) — under **Appearance** on the **Home** tab (Android 12+), turning off **Use system colors** replaces the wallpaper colors (Material You) with the app's neutral grey palette. System colors stay the default, as before. Below Android 12 the grey palette is always used.
+* **Faster and smaller** (2.3.0) — the carrier config is read once per screen instead of once per key: on a Pixel 11 Pro XL the SIM screen opens in 7 ms instead of ~100, the config dump in 21 ms instead of 3.4 s, Expert mode in 15 ms instead of 2.5 s. System calls on the **Home** tab no longer hold up the interface. The APK shrank from 34 to 5.4 MB.
 
 ### Building from source
 
@@ -254,7 +256,7 @@ Building requires a **patched `android.jar`** that exposes the hidden telephony 
 curl -L https://github.com/Reginer/aosp-android-jar/raw/main/android-36/android.jar \
      -o "$ANDROID_HOME/platforms/android-36/android.jar"
 
-# Build (JDK 17 required)
+# Build (JDK 21 required: Gradle 8.13 does not run on Java 25)
 ./gradlew assembleRelease
 ```
 
