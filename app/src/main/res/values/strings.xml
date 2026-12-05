@@ -209,4 +209,7 @@
     <string name="notify_failed_error">Applying the saved settings failed and will be retried: %1$s</string>
     <string name="allow_notifications">Allow notifications</string>
     <string name="allow_notifications_hint">Get told when auto-apply skips a new SIM, a setting is not accepted, or applying keeps failing.</string>
+    <string name="appearance">Appearance</string>
+    <string name="use_system_colors">Use system colors</string>
+    <string name="use_system_colors_hint">Follow the wallpaper colors (Material You). Off: the app\'s own monochrome palette.</string>
 </resources>

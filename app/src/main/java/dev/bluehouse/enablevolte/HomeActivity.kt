@@ -102,13 +102,25 @@ class HomeActivity : ComponentActivity() {
 
         // Hidden API exemptions are added once per process, in PixelImsApplication.onCreate.
 
+        // Read before the first frame, so the screen never shows the other palette first.
+        // One boolean from a small preferences file.
+        val repo = SettingsRepository(this)
+        val initialUseSystemColors = repo.useSystemColors
+
         setContent {
-            EnableVoLTETheme {
+            var useSystemColors by remember { mutableStateOf(initialUseSystemColors) }
+            EnableVoLTETheme(useSystemColors = useSystemColors) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
-                    PixelIMSApp()
+                    PixelIMSApp(
+                        useSystemColors = useSystemColors,
+                        onUseSystemColorsChange = {
+                            useSystemColors = it
+                            repo.useSystemColors = it
+                        },
+                    )
                 }
             }
         }
@@ -118,7 +130,10 @@ class HomeActivity : ComponentActivity() {
 @Suppress("ktlint:standard:function-naming")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PixelIMSApp() {
+fun PixelIMSApp(
+    useSystemColors: Boolean,
+    onUseSystemColorsChange: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val navController = rememberNavController()
     val carrierModer = remember { CarrierModer(context) }
@@ -347,7 +362,7 @@ fun PixelIMSApp() {
         NavHost(navController, startDestination = HOME_ROUTE, Modifier.padding(innerPadding)) {
             val subIdArguments = listOf(navArgument(SUB_ID_ARG) { type = NavType.IntType })
             composable(HOME_ROUTE, context.resources.getString(R.string.home)) {
-                Home(navController, subscriptions)
+                Home(navController, subscriptions, useSystemColors, onUseSystemColorsChange)
             }
             composable(CONFIG_ROUTE, context.resources.getString(R.string.sim_config), subIdArguments) {
                 val subId = it.subIdArg
@@ -373,12 +388,12 @@ fun PixelIMSApp() {
 @Preview
 @Composable
 fun PixelIMSAppPreview() {
-    EnableVoLTETheme {
+    EnableVoLTETheme(useSystemColors = true) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surfaceVariant,
         ) {
-            PixelIMSApp()
+            PixelIMSApp(useSystemColors = true, onUseSystemColorsChange = {})
         }
     }
 }

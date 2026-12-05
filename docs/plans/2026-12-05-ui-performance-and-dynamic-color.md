@@ -158,6 +158,14 @@ adb logcat -d -s Choreographer:I | grep -i skipped
 - `SettingsJsonTest`: экспорт не содержит `color_mode`, импорт файла с лишним полем `colorMode` не падает (на будущее).
 - На устройстве: переключить режим, проверить светлую и тёмную тему, холодный старт без фиолетовой вспышки, экран «Диагностика» (значки ✓/!), «Режим эксперта» (липкий заголовок).
 
+#### Сделано по части 2 (2026-12-05, ветка `feat/color-mode`)
+Пользователь выбрал вариант А, монохромную палитру. Отличия от плана:
+- Вместо перечисления `ColorMode` — `Boolean` `SettingsRepository.useSystemColors` (ключ `use_system_colors`, по умолчанию `true`): вариантов два. В экспорт не входит.
+- Чистые функции `useDynamicColor(useSystemColors, sdkInt)` и `supportsDynamicColor(sdkInt)` в `ui/theme/ColorMode.kt`, тест `ColorModeTest` (4 теста). Проверка экспорта не понадобилась: `settingsToJson` пишет только `slots`.
+- Палитра задаёт все роли, включая `surfaceContainer*`: их значения по умолчанию в Material 3 фиолетовые (нижняя панель, диалоги, дорожки переключателей).
+- `values-night/themes.xml` удалён, тема окна одна (`Theme.Material3.DayNight.NoActionBar`), фон окна — `window_background` в `values/colors.xml` и `values-night/colors.xml`.
+- Проверено пользователем на Pixel 11 Pro XL: переключение в обе стороны, светлая и тёмная тема, запуск без вспышки, «Диагностика».
+
 ## Общие правила для исполнителя
 - Ветки: `perf/config-snapshot` (часть 1, шаги 1–4), `feat/color-mode` (часть 2), `build/r8` (часть 1, шаг 5) — отдельно, R8 последним.
 - Незакоммиченное изменение `gradle/wrapper/gradle-wrapper.properties` не трогать и не коммитить.
