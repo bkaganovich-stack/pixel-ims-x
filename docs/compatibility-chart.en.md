@@ -88,3 +88,12 @@ On AOSP ImsStack, two IMS resets of one slot less than about a second apart brea
 | ----------------------------- | --------------- | -------------------- | ---------------- | ----------- | ----- |
 | Pixel 6 – 10 (all variants)   | Shannon         | ?                    | ?                | ?           | The SMS fault was only seen on ImsStack; here, check that switches still apply and that the reset after a tap comes within about 2.5 s. |
 | Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes                  | Yes              | Yes         | Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-04, eSIM (MTS RU) registered over Wi-Fi. VoLTE then VoNR 0.5 s later gave one reset. A switch followed by Restart IMS was spaced to 2.2 s (`waited 1173 ms`). Three quick Restart IMS taps gave two resets (`waited 2067 ms`, `joined pending`). Auto-apply after a reboot applied both SIMs, and MTS re-registered after 8 s. Not checked: sending SMS, the QS tiles, *Reset all settings*. |
+
+## Pixel IMS X 2.3.0: R8 build and system colors by model
+
+2.3.0 changes no telephony behaviour, but its release build is the first one shrunk with R8. Problems from that show up only at run time, on the paths that call the system by name: Shizuku, applying with write verification, the QS tiles and auto-apply after a reboot. **Use system colors** (Home → Appearance) needs Android 12+, so every supported Pixel has it. `?` means not checked yet. Please report results with the model and Android build.
+
+| Model                         | IMS stack       | Apply and verify | QS tiles | Auto-apply after reboot | System colors switch | Notes |
+| ----------------------------- | --------------- | ---------------- | -------- | ----------------------- | -------------------- | ----- |
+| Pixel 6 – 10 (all variants)   | Shannon         | ?                | ?        | ?                       | ?                    |       |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes              | Yes      | Yes                     | Yes                  | Pixel 11 Pro XL, 2026-12-05, R8 build installed over 2.2.1: Shizuku, the SIM, config dump and Expert mode screens, export and import, the update check and the boot log also work. The color switch was checked on a pre-release build with the same theme code. |
