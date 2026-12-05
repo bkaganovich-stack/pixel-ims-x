@@ -1,21 +1,22 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# R8 for the release build: shrink and optimize, but keep every name.
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Not renaming costs a little size and buys a lot of safety here. The app reaches hidden
+# framework APIs by name (Utils.stopDelegateShellPermissionIdentityCompat,
+# ImsRegistrationCheck, SubscriptionModer.allSubscriptions), starts its instrumentations by
+# class name (BrokerInstrumentation in our process, LegacyExportInstrumentation inside the
+# old Pixel IMS app), keeps WorkManager work by worker class name across updates, and
+# writes exception class names and stack traces to the boot log. With original names all
+# of that reads and works as in a debug build. The code is open source, so renaming hides
+# nothing.
+-dontobfuscate
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Readable stack traces in the boot log and in bug reports.
+-keepattributes SourceFile,LineNumberTable
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Started by name through IActivityManager.startInstrumentation, not only from the
+# manifest: keep them whole, including the result keys the other side reads.
+-keep class dev.bluehouse.enablevolte.BrokerInstrumentation { *; }
+-keep class dev.bluehouse.enablevolte.migration.LegacyExportInstrumentation { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Looked up with Class.forName in pages/Config.kt (quick settings tile shortcuts).
+-keep class dev.bluehouse.enablevolte.SIM*QSTileService

@@ -23,7 +23,10 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            // R8 removes unused code and resources. Names are kept (-dontobfuscate in
+            // proguard-rules.pro): see that file for why.
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
