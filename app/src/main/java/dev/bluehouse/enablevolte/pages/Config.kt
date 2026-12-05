@@ -76,7 +76,7 @@ fun Config(
     val carrierModer = remember { CarrierModer(context) }
     val carrierName = remember { try { moder.carrierName } catch (e: Exception) { "" } }
     val scrollState = rememberScrollState()
-    val repo = SettingsRepository(context)
+    val repo = remember { SettingsRepository(context) }
     val cannotFindKeyText = stringResource(R.string.cannot_find_key)
     var configurable by rememberSaveable { mutableStateOf(false) }
     var voLTEEnabled by rememberSaveable { mutableStateOf(false) }

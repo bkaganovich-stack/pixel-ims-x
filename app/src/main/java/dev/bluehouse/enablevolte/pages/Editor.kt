@@ -499,7 +499,7 @@ fun Editor(subId: Int) {
             }
         }
         filteredSections.forEachIndexed { sectionIndex, section ->
-            item {
+            item(key = "section:${section.name}") {
                 Box(
                     modifier =
                         Modifier
@@ -509,7 +509,9 @@ fun Editor(subId: Int) {
                     Text(section.name, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp))
                 }
             }
-            items(section.rows) { row ->
+            // Keyed, so filtering moves rows instead of rebinding every visible one by position.
+            // Field names are unique within their class, which is the section.
+            items(section.rows, key = { row -> "${section.name}/${row.fieldName}" }) { row ->
                 Surface(
                     modifier =
                         Modifier

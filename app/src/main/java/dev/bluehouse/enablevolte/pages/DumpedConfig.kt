@@ -5,11 +5,10 @@ import android.telephony.CarrierConfigManager
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +37,6 @@ fun DumpedConfig(
     context: Context,
     subId: Int,
 ) {
-    val scrollState = rememberScrollState()
     // Not saveable: the dump is 100-200 KB and is rebuilt after recreation anyway (upstream #489).
     var dumpedConfig by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
@@ -99,18 +97,21 @@ fun DumpedConfig(
     if (loading) {
         InfiniteLoadingDialog()
     } else {
-        Column(modifier = Modifier.padding(Dp(16f)).verticalScroll(scrollState)) {
-            Surface(
-                modifier =
-                    Modifier.fillMaxWidth().combinedClickable(
-                        onClick = {},
-                        onLongClick = {
-                            clipboardManager.setText(buildAnnotatedString { append(dumpedConfig) })
-                            Toast.makeText(context, dumpDoneText, Toast.LENGTH_SHORT).show()
-                        },
-                    ),
-            ) {
-                Text(text = dumpedConfig, fontFamily = FontFamily.Monospace)
+        // One item per line: the dump is ~900 lines, 100-200 KB, which as a single Text was
+        // measured and laid out in full, and scrolled in jerks.
+        val lines = remember(dumpedConfig) { dumpedConfig.lines() }
+        Surface(
+            modifier =
+                Modifier.fillMaxSize().combinedClickable(
+                    onClick = {},
+                    onLongClick = {
+                        clipboardManager.setText(buildAnnotatedString { append(dumpedConfig) })
+                        Toast.makeText(context, dumpDoneText, Toast.LENGTH_SHORT).show()
+                    },
+                ),
+        ) {
+            LazyColumn(contentPadding = PaddingValues(Dp(16f))) {
+                items(lines) { line -> Text(text = line, fontFamily = FontFamily.Monospace) }
             }
         }
     }
