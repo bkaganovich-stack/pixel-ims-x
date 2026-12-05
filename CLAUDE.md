@@ -37,8 +37,10 @@ This project requires a **patched android.jar** to compile successfully:
 
 The wrapper uses Gradle 8.13. Run it with JDK 21: Gradle 8.13 rejects Java 25, which recent Android Studio bundles.
 
+The release build runs R8 (`minifyEnabled`, `shrinkResources`) with `-dontobfuscate`: hidden APIs, the instrumentations and WorkManager workers are found by name. A class reached only by name (reflection, `Class.forName`, `startInstrumentation`) needs a keep rule in `app/proguard-rules.pro`, and R8 changes are checked on a device, since unit tests do not catch them.
+
 ### Testing
-JVM unit tests live in `app/src/test/` (16 suites, 133 tests as of 2.2.1) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset). Run them with `./gradlew testDebugUnitTest`.
+JVM unit tests live in `app/src/test/` (18 suites, 145 tests) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset), the per-screen carrier config snapshot and the color mode choice. Run them with `./gradlew testDebugUnitTest`.
 
 Telephony behaviour is still checked by hand on a device:
 - Installing the APK on a Tensor Pixel device
@@ -102,6 +104,9 @@ HiddenApiBypass.addHiddenApiExemptions("I") // Interfaces starting with I
 
 ### Interface Caching
 The `Moder` class implements `loadCachedInterface()` to cache Binder interfaces and avoid repeated service lookups, improving performance.
+
+### Carrier Config Snapshot
+Each `SubscriptionModer.get*Value` call fetches the whole carrier config over Binder. Code that reads many keys wraps them in `moder.withConfigSnapshot { ... }` (`ConfigSnapshot.kt`): one fetch for the block, held per thread. Write verification (`readConfig`) stays outside it and always reads fresh. Binder reads in the UI run on `Dispatchers.IO`.
 
 ### Subscription Handling
 - The app dynamically generates navigation routes based on active SIM subscriptions
