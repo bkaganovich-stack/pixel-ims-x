@@ -78,6 +78,7 @@
 #### Шаг 3. Неиспользуемые зависимости (P14, P17)
 - Удалить 8 зависимостей из P14, `composeOptions`. `com.google.android.material` остаётся (XML-тема), пока шаг 2 части 2 её не заменит.
 - Проверка: `./gradlew ktlintCheck testDebugUnitTest assembleDebug assembleRelease`, сравнить размер APK.
+- Сделано (2026-12-05, ветка `build/unused-deps`): удалены все 8 и `composeOptions`. Release-APK 34,1 → 30,2 МБ, dex 31,8 → 27,9 МБ. `appcompat` и `lifecycle-livedata` остаются в APK как транзитивные зависимости `material` и `work-runtime`, так и должно быть. `compose_version = '1.2.0'` в корневом `build.gradle` для `ui` и `ui-tooling-preview` не трогал: Gradle всё равно поднимает их до версии, которую требует `material3`.
 
 #### Шаг 4. Мелкие правки Compose (P6, P8, P10, P11, P12, P16)
 - `remember { ... }` для `CarrierModer`/`SettingsRepository`/`SubscriptionModer` во всех экранах.
