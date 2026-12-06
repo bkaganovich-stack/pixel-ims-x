@@ -38,7 +38,7 @@ This project requires a **patched android.jar** to compile successfully:
 The wrapper uses Gradle 8.13. Run it with JDK 21: Gradle 8.13 rejects Java 25, which recent Android Studio bundles.
 
 The release build runs R8 (`minifyEnabled`, `shrinkResources`) with `-dontobfuscate`: hidden APIs, the instrumentations and WorkManager workers are found by name. A class reached only by name (reflection, `Class.forName`, `startInstrumentation`) needs a keep rule in `app/proguard-rules.pro`, and R8 changes are checked on a device, since unit tests do not catch them.
-Before every release, run forced bytecode verification on the signed APK (`adb shell cmd package compile -m verify -f <package>`, then no `failed to verify` from `dex2oat` in logcat); see section 0 of `docs/plans/2026-12-04-2.2.0-device-checklist.md`. 2.3.0 shipped a `VerifyError` at launch: `fuel-json` bundled `org.json:json`, R8 optimized against that copy, and Android loads its own `org.json`. Never let a dependency bundle a copy of a platform package.
+Every release goes out through the release gate (see CI/CD). It runs forced bytecode verification on the signed APK on an emulator before publishing. The phone check in section 0 of `docs/plans/2026-12-04-2.2.0-device-checklist.md` still applies. 2.3.0 shipped a `VerifyError` at launch: `fuel-json` bundled `org.json:json`, R8 optimized against that copy, and Android loads its own `org.json`. Never let a dependency bundle a copy of a platform package.
 
 ### Testing
 JVM unit tests live in `app/src/test/` (18 suites, 145 tests) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset), the per-screen carrier config snapshot and the color mode choice. Run them with `./gradlew testDebugUnitTest`.
@@ -130,10 +130,9 @@ getLatestAppVersion { latestVersion ->
 ## CI/CD
 
 ### GitHub Actions Workflows
-- **default.yml**: Runs ktlint on PRs, builds debug APK, posts download link as PR comment
-- **build-apk.yml**: Reusable workflow for building APKs with signing
-- **build-aab.yml**: Builds Android App Bundle for Play Store releases
-- **build-debug-apk.yml**: Standalone debug build workflow
+The fork has one workflow, and nothing runs on push or PR. Lint, tests and builds run locally.
+- **release-gate.yml** (manual, `workflow_dispatch`): the release gate. Releases are built and signed locally (the key never reaches CI) and uploaded as a **draft**: `gh release create vX.Y.Z --draft …`. Then `gh workflow run release-gate.yml -R bkaganovich-stack/pixel-ims-x -f tag=vX.Y.Z` downloads the draft's single APK and runs `scripts/release-apk-smoke.sh` on an API 36 emulator. The checks are the signature, the application ID, not debuggable, no bundled `org.json`/`org.apache.http`/`org.xmlpull` classes, forced bytecode verification and the `HomeActivity` launch. On PASS it publishes the draft, after checking that the APK's SHA-256 is unchanged. `-f publish=false` is a dry run. ShizuStore sees only published releases.
+- The same script runs locally: `STATIC_ONLY=1` for the checks without an emulator, or in full on a throwaway AVD. It refuses to run against a phone.
 
 ### Linting
 The project uses **ktlint 0.48.2**. Lint violations will fail CI checks on PRs affecting `app/src/**`.
