@@ -97,3 +97,12 @@ On AOSP ImsStack, two IMS resets of one slot less than about a second apart brea
 | ----------------------------- | --------------- | ---------------- | -------- | ----------------------- | -------------------- | ----- |
 | Pixel 6 – 10 (all variants)   | Shannon         | ?                | ?        | ?                       | ?                    |       |
 | Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes              | Yes      | Yes                     | Yes                  | Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-05, R8 build installed over 2.2.1: Shizuku, the SIM, config dump and Expert mode screens, export and import, the update check and the boot log also work. The color switch was checked on a pre-release build with the same theme code. |
+
+## Pixel IMS X 2.3.2: AGP 9 build by model
+
+2.3.2 changes no app code. It is built with Gradle 9.9 and Android Gradle Plugin 9.5, whose R8 shrinks code and resources differently from 2.3.x before it, so the run-time paths of the 2.3.0 table are checked again. The release also passed the automated release check on an Android 16 emulator: signature, forced bytecode verification and launch. `?` means not checked yet. Please report results with the model and Android build.
+
+| Model                         | IMS stack       | Apply and verify | QS tiles | Auto-apply after reboot | Notes |
+| ----------------------------- | --------------- | ---------------- | -------- | ----------------------- | ----- |
+| Pixel 6 – 10 (all variants)   | Shannon         | ?                | ?        | ?                       |       |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes              | Yes      | Yes                     | Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-07. Installed over 2.3.1. Forced bytecode verification reports no errors, and launch takes 123 ms. Shizuku, the SIM, config dump and Expert mode screens also work. |
