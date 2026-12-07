@@ -35,7 +35,7 @@ This project requires a **patched android.jar** to compile successfully:
 ./gradlew ktlintCheck testDebugUnitTest assembleDebug
 ```
 
-The wrapper uses Gradle 8.13. Run it with JDK 21: Gradle 8.13 rejects Java 25, which recent Android Studio bundles.
+The wrapper uses Gradle 9.9.3 (distribution SHA-256 pinned in `gradle-wrapper.properties`) with AGP 9.5.3. AGP 9 compiles Kotlin itself (built-in Kotlin): the app module applies no `org.jetbrains.kotlin.android` plugin and has no `kotlinOptions`. `jvmTarget` follows `compileOptions` (Java 11). The KGP version comes from `org.jetbrains.kotlin.plugin.compose` in the root `build.gradle`. Build scripts use `prop = value` assignments, because Gradle 10 drops the `prop value` form. Any JDK 17+ runs the build, including the Java 25 that Android Studio bundles.
 
 The release build runs R8 (`minifyEnabled`, `shrinkResources`) with `-dontobfuscate`: hidden APIs, the instrumentations and WorkManager workers are found by name. A class reached only by name (reflection, `Class.forName`, `startInstrumentation`) needs a keep rule in `app/proguard-rules.pro`, and R8 changes are checked on a device, since unit tests do not catch them.
 Every release goes out through the release gate (see CI/CD). It runs forced bytecode verification on the signed APK on an emulator before publishing. The phone check in section 0 of `docs/plans/2026-12-04-2.2.0-device-checklist.md` still applies. 2.3.0 shipped a `VerifyError` at launch: `fuel-json` bundled `org.json:json`, R8 optimized against that copy, and Android loads its own `org.json`. Never let a dependency bundle a copy of a platform package.
