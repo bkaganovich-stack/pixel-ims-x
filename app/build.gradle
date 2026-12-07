@@ -1,23 +1,22 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
 android {
-    namespace 'dev.bluehouse.enablevolte'
-    compileSdk 36
+    namespace = 'dev.bluehouse.enablevolte'
+    compileSdk = 36
 
     defaultConfig {
-        applicationId "io.github.bkaganovich_stack.pixelimsx"
-        minSdk 28
-        targetSdk 36
-        versionCode 31
-        versionName "2.3.1"
+        applicationId = "io.github.bkaganovich_stack.pixelimsx"
+        minSdk = 28
+        targetSdk = 36
+        versionCode = 31
+        versionName = "2.3.1"
 
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
-            useSupportLibrary true
+            useSupportLibrary = true
         }
     }
 
@@ -25,24 +24,21 @@ android {
         release {
             // R8 removes unused code and resources. Names are kept (-dontobfuscate in
             // proguard-rules.pro): see that file for why.
-            minifyEnabled true
-            shrinkResources true
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
-    }
-    kotlinOptions {
-        jvmTarget = '11'
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
-        compose true
-        aidl true
-        buildConfig true
+        compose = true
+        aidl = true
+        buildConfig = true
     }
-    packagingOptions {
+    packaging {
         resources {
             excludes += '/META-INF/{AL2.0,LGPL2.1}'
         }
@@ -66,8 +62,8 @@ dependencies {
 
     implementation "androidx.compose.runtime:runtime:$compose_runtime_version"
 
-    implementation "androidx.compose.ui:ui:$compose_version"
-    implementation "androidx.compose.ui:ui-tooling-preview:$compose_version"
+    implementation "androidx.compose.ui:ui:${rootProject.ext.compose_version}"
+    implementation "androidx.compose.ui:ui-tooling-preview:${rootProject.ext.compose_version}"
 
     implementation "androidx.compose.material:material-icons-core:1.7.8"
     implementation "androidx.compose.material3:material3:1.4.0"
