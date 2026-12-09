@@ -115,3 +115,7 @@ On AOSP ImsStack, two IMS resets of one slot less than about a second apart brea
 | ----------------------------- | --------------- | ---------------- | -------- | ----------------------- | ----- |
 | Pixel 6 – 10 (all variants)   | Shannon         | ?                | ?        | ?                       |       |
 | Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes              | Yes      | Yes                     | Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-09. Installed over 2.3.2. Forced bytecode verification reports no errors. The interface in Russian, Shizuku and the SIM screens also work. |
+
+### 2.3.4
+
+2.3.4 only completes the Japanese and Chinese translations, so the 2.3.3 table above still applies. Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-09: installed over 2.3.3, forced bytecode verification reports no errors, and Shizuku, the SIM screens, applying settings and the QS tiles work. The release passed the automated release check on an Android 16 emulator.
