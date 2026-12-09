@@ -247,6 +247,7 @@ This fork is based on the Android 16 QPR2 Beta 3 fix branch by [tdrkDev](https:/
 * **System colors or the app's own palette** (2.3.0) — under **Appearance** on the **Home** tab (Android 12+), turning off **Use system colors** replaces the wallpaper colors (Material You) with the app's neutral grey palette. System colors stay the default, as before. Below Android 12 the grey palette is always used.
 * **Faster and smaller** (2.3.0) — the carrier config is read once per screen instead of once per key: on a Pixel 11 Pro XL the SIM screen opens in 7 ms instead of ~100, the config dump in 21 ms instead of 3.4 s, Expert mode in 15 ms instead of 2.5 s. System calls on the **Home** tab no longer hold up the interface. The APK shrank from 34 to 5.4 MB.
 * **New build tools and a release check** (2.3.2) — the app is built with Gradle 9.9 and Android Gradle Plugin 9.5, and the APK is down to 4.4 MB. Behaviour is unchanged. Before publishing, every release is checked on an Android 16 emulator: its signature, bytecode verification and launch. That way a crash like the one in 2.3.0 does not reach users.
+* **Russian interface** (2.3.3) — the app is translated into Russian. Android uses the system language; to set it for this app only, go to *Settings → Apps → Pixel IMS X → Language*, where Japanese is now offered too. From 2.3.3 the release tag and file name carry only the version: `2.3.3`, `PixelIMSX-2.3.3.apk`.
 
 ### Building from source
 
