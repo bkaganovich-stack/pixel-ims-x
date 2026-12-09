@@ -41,7 +41,7 @@ The release build runs R8 (`minifyEnabled`, `shrinkResources`) with `-dontobfusc
 Every release goes out through the release gate (see CI/CD). It runs forced bytecode verification on the signed APK on an emulator before publishing. The phone check in section 0 of `docs/plans/2026-12-04-2.2.0-device-checklist.md` still applies. 2.3.0 shipped a `VerifyError` at launch: `fuel-json` bundled `org.json:json`, R8 optimized against that copy, and Android loads its own `org.json`. Never let a dependency bundle a copy of a platform package.
 
 ### Testing
-JVM unit tests live in `app/src/test/` (18 suites, 145 tests) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset), the per-screen carrier config snapshot and the color mode choice. Run them with `./gradlew testDebugUnitTest`.
+JVM unit tests live in `app/src/test/` (19 suites, 148 tests) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset), the per-screen carrier config snapshot, the color mode choice and release tag parsing. Run them with `./gradlew testDebugUnitTest`.
 
 Telephony behaviour is still checked by hand on a device:
 - Installing the APK on a Tensor Pixel device
@@ -131,7 +131,7 @@ getLatestAppVersion { latestVersion ->
 
 ### GitHub Actions Workflows
 The fork has one workflow, and nothing runs on push or PR. Lint, tests and builds run locally.
-- **release-gate.yml** (manual, `workflow_dispatch`): the release gate. Releases are built and signed locally (the key never reaches CI) and uploaded as a **draft**: `gh release create vX.Y.Z --draft …`. Then `gh workflow run release-gate.yml -R bkaganovich-stack/pixel-ims-x -f tag=vX.Y.Z` downloads the draft's single APK and runs `scripts/release-apk-smoke.sh` on an API 36 emulator. The checks are the signature, the application ID, not debuggable, no bundled `org.json`/`org.apache.http`/`org.xmlpull` classes, forced bytecode verification and the `HomeActivity` launch. On PASS it publishes the draft, after checking that the APK's SHA-256 is unchanged. `-f publish=false` is a dry run. ShizuStore sees only published releases.
+- **release-gate.yml** (manual, `workflow_dispatch`): the release gate. Releases are built and signed locally (the key never reaches CI) and uploaded as a **draft**: `gh release create X.Y.Z --draft …`. Then `gh workflow run release-gate.yml -R bkaganovich-stack/pixel-ims-x -f tag=X.Y.Z` downloads the draft's single APK and runs `scripts/release-apk-smoke.sh` on an API 36 emulator. The checks are the signature, the application ID, not debuggable, no bundled `org.json`/`org.apache.http`/`org.xmlpull` classes, forced bytecode verification and the `HomeActivity` launch. On PASS it publishes the draft, after checking that the APK's SHA-256 is unchanged. `-f publish=false` is a dry run. ShizuStore sees only published releases.
 - The same script runs locally: `STATIC_ONLY=1` for the checks without an emulator, or in full on a throwaway AVD. It refuses to run against a phone.
 
 ### Linting
@@ -139,7 +139,7 @@ The project uses **ktlint 0.48.2**. Lint violations will fail CI checks on PRs a
 
 ## Distribution
 
-This fork is **Pixel IMS X** (since 2.0.0), distributed as GitHub Releases (`PixelIMSX-<version>-v<code>.apk`) and through ShizuStore.
+This fork is **Pixel IMS X** (since 2.0.0), distributed as GitHub Releases and through ShizuStore. Since 2.3.3 the tag, the release title and the version are the same plain `X.Y.Z` and the asset is `PixelIMSX-X.Y.Z.apk`; 2.3.2 and older have tags `vX.Y.Z` and assets `PixelIMSX-<version>-v<code>.apk`, and stay as they are. `versionCode` goes up by one with every release and is not shown anywhere: Android needs it for updates. Patch (2.3.3 → 2.3.4) is for fixes and changes users do not notice, minor (2.4.0) for new features; a broken release is replaced by the next patch.
 - `applicationId` is `io.github.bkaganovich_stack.pixelimsx`; the Kotlin namespace stays `dev.bluehouse.enablevolte` so upstream patches still apply.
 - The old app (package `dev.bluehouse.enablevolte`: our 1.3.x and the original upstream app) can stay installed next to it. `migration/LegacyMigration.kt` copies its settings through `LegacyExportInstrumentation`, which runs inside the old app's process and only works when both are signed with the same key (1.3.10+). It then uninstalls the old app through Shizuku.
 

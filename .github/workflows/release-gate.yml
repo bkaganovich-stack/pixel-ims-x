@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag of the draft release, e.g. v2.3.2
+        description: Tag of the draft release, e.g. 2.3.3 (v2.3.2 and older have a leading v)
         required: true
         type: string
       publish:
@@ -44,7 +44,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Bad tag: $TAG"; exit 1; }
+          [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Bad tag: $TAG"; exit 1; }
           info="$(gh release view "$TAG" --json isDraft,assets)"
           [[ "$(jq -r .isDraft <<< "$info")" == true ]] || { echo "::error::$TAG is not a draft release"; exit 1; }
           apks="$(jq '[.assets[] | select(.name | endswith(".apk"))] | length' <<< "$info")"
