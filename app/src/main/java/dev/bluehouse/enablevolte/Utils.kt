@@ -118,10 +118,10 @@ fun releaseUrl(tag: String) = "https://github.com/$GITHUB_REPO/releases/tag/$tag
 /**
  * Parses a GitHub release tag into a comparable version.
  *
- * Tags in this repository carry a leading "v" ("v1.3.5"), which semver does not allow,
- * so it is stripped first. Returns null rather than throwing: this is called from a
- * network callback, where an [IllegalArgumentException] on an unexpected tag would go
- * uncaught and take the app down.
+ * Tags up to 2.3.2 carry a leading "v" ("v1.3.5"), which semver does not allow, so it
+ * is stripped first; tags from 2.3.3 on are plain ("2.3.3"). Returns null rather than
+ * throwing: this is called from a network callback, where an [IllegalArgumentException]
+ * on an unexpected tag would go uncaught and take the app down.
  */
 fun parseReleaseTag(tag: String): SemVer? = SemVer.parseOrNull(tag.removePrefix("v"))
 
