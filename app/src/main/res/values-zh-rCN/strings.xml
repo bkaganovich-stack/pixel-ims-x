@@ -182,4 +182,27 @@
     <string name="appearance">外观</string>
     <string name="use_system_colors">使用系统颜色</string>
     <string name="use_system_colors_hint">跟随壁纸颜色（Material You）。关闭：使用应用自带的单色配色。</string>
+    <string name="automation">自动化</string>
+    <string name="auto_apply_on_reboot">重启后自动应用设置</string>
+    <string name="auto_apply_hint_label">工作原理</string>
+    <string name="auto_apply_hint_value">每次切换开关时，设置都会自动保存。每当运营商配置可能被重置时，设置会重新应用：重启后、应用更新后，以及系统重新加载运营商设置时。\n\n重新应用会作为持久的后台任务排队，并在 Shizuku 可用时立即执行：无论是开机几秒后，还是几小时后您启动 Shizuku 时。不会重复应用：如果当前配置已经一致，则不会触碰 IMS。\n\n这需要 Shizuku 正在运行。没有 root 时，Shizuku 不会自行启动；通常的做法是启用“开发者选项 → 无线调试”，并开启 Shizuku 自身的开机启动选项。无需 root。</string>
+    <string name="settings_file_section">设置文件</string>
+    <string name="export_settings">导出设置到文件</string>
+    <string name="export_settings_description">将当前设置保存为 JSON 文件</string>
+    <string name="import_settings">从文件导入设置</string>
+    <string name="import_settings_description">从之前导出的文件加载设置</string>
+    <string name="settings_exported">设置已导出</string>
+    <string name="settings_export_failed">导出失败</string>
+    <string name="settings_imported">设置已导入并应用</string>
+    <string name="settings_import_failed">导入失败</string>
+    <string name="settings_import_invalid">不是有效的 Pixel IMS 设置文件</string>
+    <string name="boot_log_section">启动诊断</string>
+    <string name="boot_log_copied">日志已复制到剪贴板</string>
+    <string name="boot_log_cleared">日志已清除</string>
+    <string name="boot_log_copy">复制日志</string>
+    <string name="boot_log_clear">清除日志</string>
+    <string name="boot_log_refresh">刷新</string>
+    <string name="notification_channel_name">自动应用服务</string>
+    <string name="notification_channel_description">在设备重启后应用已保存的 IMS 设置</string>
+    <string name="notification_applying_settings">正在应用 IMS 设置…</string>
 </resources>

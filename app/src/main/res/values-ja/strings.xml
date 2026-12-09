@@ -182,4 +182,27 @@
     <string name="appearance">外観</string>
     <string name="use_system_colors">システムの色を使用</string>
     <string name="use_system_colors_hint">壁紙の色に合わせます（Material You）。オフ：アプリ独自のモノクロ配色。</string>
+  <string name="automation">自動化</string>
+  <string name="auto_apply_on_reboot">再起動時に設定を自動適用</string>
+  <string name="auto_apply_hint_label">仕組み</string>
+  <string name="auto_apply_hint_value">設定はスイッチを切り替えるたびに自動で保存されます。通信事業者の設定がリセットされた可能性があるとき（再起動後、アプリの更新後、システムが通信事業者の設定を再読み込みしたとき）に再適用されます。\n\n再適用は永続的なバックグラウンド処理としてキューに入り、Shizuku が利用可能になった時点で実行されます。起動の数秒後でも、数時間後に Shizuku を起動したときでも同じです。二重に適用されることはありません。現在の設定がすでに一致していれば、IMS には触れません。\n\nこれには Shizuku が起動している必要があります。root がない場合、Shizuku は自動では起動しません。一般的には、開発者向けオプション → ワイヤレス デバッグと、Shizuku 自体の起動時に開始するオプションを使います。root は不要です。</string>
+  <string name="settings_file_section">設定ファイル</string>
+  <string name="export_settings">設定をファイルにエクスポート</string>
+  <string name="export_settings_description">現在の設定を JSON ファイルとして保存します</string>
+  <string name="import_settings">ファイルから設定をインポート</string>
+  <string name="import_settings_description">以前にエクスポートしたファイルから設定を読み込みます</string>
+  <string name="settings_exported">設定をエクスポートしました</string>
+  <string name="settings_export_failed">エクスポートに失敗しました</string>
+  <string name="settings_imported">設定をインポートして適用しました</string>
+  <string name="settings_import_failed">インポートに失敗しました</string>
+  <string name="settings_import_invalid">Pixel IMS の設定ファイルではありません</string>
+  <string name="boot_log_section">起動時の診断</string>
+  <string name="boot_log_copied">ログをクリップボードにコピーしました</string>
+  <string name="boot_log_cleared">ログを消去しました</string>
+  <string name="boot_log_copy">ログをコピー</string>
+  <string name="boot_log_clear">ログを消去</string>
+  <string name="boot_log_refresh">更新</string>
+  <string name="notification_channel_name">自動適用サービス</string>
+  <string name="notification_channel_description">再起動後に保存済みの IMS 設定を適用します</string>
+  <string name="notification_applying_settings">IMS 設定を適用しています…</string>
 </resources>
