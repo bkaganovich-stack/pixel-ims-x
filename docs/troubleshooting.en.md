@@ -78,3 +78,9 @@ Pixel IMS X crashed or stopped responding since you last dismissed the card (And
 ## Another SIM inserted without a reboot (2.4.0+)
 
 Android keeps carrier config overrides per SIM slot, not per card, and does not clear them when a card is removed. So a card inserted without a reboot, or another eSIM profile, would run with the settings made for the previous card. From 2.4.0, if the new card has no settings of its own, auto-apply clears the slot and restarts IMS; the log says "found the overrides written for SIM …, clearing them". This needs **Auto-apply** on. If another tool's overrides are on the slot, nothing is cleared; restart the phone instead.
+
+## Quick Settings tiles (2.4.1+)
+
+Each SIM has a **VoLTE · SIM N** tile (a switch) and an **IMS · SIM N** tile (registration status; a tap restarts IMS). The icon shows the state: a handset or an antenna with waves for on, a slashed handset or an antenna with a cross for off, a question mark for unknown (no Shizuku, no SIM) and while IMS restarts.
+
+The tiles are refreshed by the app, not by the system: when the carrier config changes, after auto-apply, when the **Home** tab reads the IMS status and after a tap. If IMS drops or comes back by itself, for example when the network is lost, the IMS tile may show the old state until one of these happens; open the app to refresh it. A VoLTE tile showing *Open the app* means the slot still holds another card's settings: choose what to do with them on the SIM tab first.

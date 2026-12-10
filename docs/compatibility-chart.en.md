@@ -126,3 +126,10 @@ On AOSP ImsStack, two IMS resets of one slot less than about a second apart brea
 | ----------------------------- | --------------- | ------------------- | ------------------------ | ----- |
 | Pixel 6 – 10 (all variants)   | Shannon         | ?                   | ?                        |       |
 | Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes                 | Yes                      | Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-10, two SIMs (physical and eSIM). Forced bytecode verification reports no errors. `dumpsys carrier_config` overrides of both slots are identical before and after the update. The advanced VoLTE settings (7 taps on the version), the crash report card and the QS tiles work. Clearing another card's overrides after a SIM swap is not checked on a device yet. |
+
+## Pixel IMS X 2.4.1: Quick Settings tiles by model
+
+| Model                         | IMS stack       | Installs over 2.4.0 | Carrier config unchanged | Notes |
+| ----------------------------- | --------------- | ------------------- | ------------------------ | ----- |
+| Pixel 6 – 10 (all variants)   | Shannon         | ?                   | ?                        |       |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes                 | Yes                      | Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-10, two SIMs (physical and eSIM). Forced bytecode verification reports no errors. `dumpsys carrier_config` overrides of both slots are identical before and after the update. All four tiles show the live state, also with the phone locked. VoLTE tile: off and on, the value is saved to the card's settings. IMS tile: a restart with the shade closed ends on the live state. Not checked: a reboot after a switch from the tile, the "Open the app" case. |
