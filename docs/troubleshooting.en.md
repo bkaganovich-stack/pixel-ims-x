@@ -66,3 +66,15 @@ The settings saved for that slot belong to another SIM card, so auto-apply left 
 ## "key(s) did not take" in the log (2.2.0+)
 
 After applying, Pixel IMS X reads the configuration back. A key listed here was rewritten by the system or a carrier app; the rest of the settings are in place, and the write is not retried in a loop. Try **Reset all settings** on the SIM tab, restart the phone and turn the features on again. If a key is never accepted, report the log line with your phone model and carrier.
+
+## VoLTE is on but never works with my carrier: advanced VoLTE settings (2.4.0+)
+
+Some carriers require VoLTE to be provisioned separately, and the phone keeps it off until the carrier confirms it. Tap the version number on the **Home** tab 7 times: **Advanced VoLTE settings** then appear at the bottom of each SIM tab, under **Miscellaneous**. Try **Mark VoLTE as provisioned** and **Skip the VoLTE provisioning check**, then restart the phone. Until you tap a switch, the carrier's value applies; **Reset all settings** returns every setting to the carrier's values. Most phones do not need these settings.
+
+## Card "The app stopped unexpectedly" on the Home tab (2.4.0+)
+
+Pixel IMS X crashed or stopped responding since you last dismissed the card (Android 11+). **Share report** opens the share sheet with a text report: app and Android versions, phone model, the error and the end of the app log, with phone numbers, ICCID, IMSI and e-mail addresses masked. Nothing is sent until you pick an app. Attach the report to an issue on GitHub; **Dismiss** hides the card until the next crash.
+
+## Another SIM inserted without a reboot (2.4.0+)
+
+Android keeps carrier config overrides per SIM slot, not per card, and does not clear them when a card is removed. So a card inserted without a reboot, or another eSIM profile, would run with the settings made for the previous card. From 2.4.0, if the new card has no settings of its own, auto-apply clears the slot and restarts IMS; the log says "found the overrides written for SIM …, clearing them". This needs **Auto-apply** on. If another tool's overrides are on the slot, nothing is cleared; restart the phone instead.
