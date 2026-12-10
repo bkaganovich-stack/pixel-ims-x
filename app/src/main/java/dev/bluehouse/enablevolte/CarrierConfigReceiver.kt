@@ -29,6 +29,10 @@ class CarrierConfigReceiver : BroadcastReceiver() {
     ) {
         if (intent.action != CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED) return
 
+        // Any change, our own writes from the app's screens included: the VoLTE and IMS
+        // tiles read their state again, and once more when IMS has had time to register.
+        QsTiles.requestRefreshNowAndLater(context)
+
         val repo = SettingsRepository(context)
         if (!repo.autoApplyEnabled) {
             Log.d(CARRIER_TAG, "Auto-apply disabled, ignoring carrier config change")

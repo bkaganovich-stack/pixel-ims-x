@@ -1,97 +1,106 @@
 package dev.bluehouse.enablevolte
 
-import android.graphics.drawable.Icon
-import android.os.Build
-import android.service.quicksettings.Tile
-import android.service.quicksettings.TileService
-import androidx.annotation.DrawableRes
-import java.lang.IllegalStateException
+import android.os.SystemClock
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
 
-class SIM1IMSStatusQSTileService : IMSStatusQSTileService(0, R.drawable.ic_qs_ims_sim1)
+class SIM1IMSStatusQSTileService :
+    IMSStatusQSTileService(
+        0,
+        R.drawable.ic_qs_ims_sim1,
+        R.drawable.ic_qs_ims_sim1_off,
+        R.drawable.ic_qs_ims_sim1_unknown,
+    )
 
-class SIM2IMSStatusQSTileService : IMSStatusQSTileService(1, R.drawable.ic_qs_ims_sim2)
+class SIM2IMSStatusQSTileService :
+    IMSStatusQSTileService(
+        1,
+        R.drawable.ic_qs_ims_sim2,
+        R.drawable.ic_qs_ims_sim2_off,
+        R.drawable.ic_qs_ims_sim2_unknown,
+    )
 
+/** The reset waits in the broker queue and behind the reset gate; this bounds the wait. */
+private const val RESET_TIMEOUT_S = 60L
+
+/**
+ * Shows whether IMS is registered for one SIM and reads it again every [IMS_TILE_POLL_MS]
+ * while the shade is open. A tap restarts IMS: the tile shows "Restarting…" until
+ * registration is back or [IMS_TILE_RESTART_WAIT_MS] has passed.
+ */
 open class IMSStatusQSTileService(
-    private val simSlotIndex: Int,
-    @DrawableRes private val iconRes: Int,
-) : TileService() {
-    init {
-        // Normally already done by PixelImsApplication; a no-op then.
-        HiddenApiAccess.ensure()
-    }
+    simSlotIndex: Int,
+    iconOn: Int,
+    iconOff: Int,
+    iconUnknown: Int,
+) : SimTileService(simSlotIndex, iconOn, iconOff, iconUnknown) {
+    override fun onOffText(on: Boolean): Int = if (on) R.string.registered else R.string.unregistered
 
-    private val moder: SubscriptionModer? get() {
-        val carrierModer = CarrierModer(this.applicationContext)
-
+    private fun readRegistered(moder: SubscriptionModer): Boolean? =
         try {
-            if (checkShizukuPermission(0) == ShizukuStatus.GRANTED && carrierModer.deviceSupportsIMS) {
-                val sub =
-                    carrierModer.getActiveSubscriptionInfoForSimSlotIndex(this.simSlotIndex)
-                        ?: return null
-                return SubscriptionModer(this.applicationContext, sub.subscriptionId)
+            moder.isIMSRegistered
+        } catch (e: Exception) {
+            Log.w(tag, "cannot read IMS registration", e)
+            null
+        }
+
+    override fun readStatus(): QsTileStatus {
+        if (simSlotIndex in QsTiles.restarting) return QsTileStatus.Restarting
+        val moder = resolveModer() ?: return QsTileStatus.Unknown
+        return readRegistered(moder)?.let { QsTileStatus.Settled(it) } ?: QsTileStatus.Unknown
+    }
+
+    override suspend fun whileListening() {
+        // One moder per listening period; resolving it again costs several Binder calls.
+        var moder: SubscriptionModer? = null
+        while (coroutineContext.isActive) {
+            val status =
+                withContext(Dispatchers.IO) {
+                    if (simSlotIndex in QsTiles.restarting) return@withContext QsTileStatus.Restarting
+                    val m = moder ?: resolveModer().also { moder = it } ?: return@withContext QsTileStatus.Unknown
+                    readRegistered(m)?.let { QsTileStatus.Settled(it) } ?: QsTileStatus.Unknown.also { moder = null }
+                }
+            render(status)
+            delay(IMS_TILE_POLL_MS)
+        }
+    }
+
+    override fun onTap() {
+        if (!QsTiles.restarting.add(simSlotIndex)) return
+        render(QsTileStatus.Restarting)
+        val app = applicationContext
+        QsTiles.scope.launch {
+            try {
+                val moder = resolveModer() ?: return@launch
+                moder.restartIMSRegistration().get(RESET_TIMEOUT_S, TimeUnit.SECONDS)
+                val resetAt = SystemClock.elapsedRealtime()
+                var sawUnregistered = false
+                while (true) {
+                    val registered = readRegistered(moder)
+                    if (registered == false) sawUnregistered = true
+                    val done = afterRestartPoll(registered, SystemClock.elapsedRealtime() - resetAt, sawUnregistered)
+                    if (done != null) {
+                        Log.i(tag, "IMS restart: $done")
+                        break
+                    }
+                    delay(IMS_TILE_POLL_MS)
+                }
+            } catch (e: Exception) {
+                Log.w(tag, "IMS restart", e)
+            } finally {
+                QsTiles.restarting.remove(simSlotIndex)
             }
-        } catch (_: IllegalStateException) {
-        }
-        return null
-    }
-    private val imsActivated: Boolean? get() {
-        /*
-         * true: VoLTE enabled
-         * false: VoLTE disabled
-         * null: cannot determine status (Shizuku not running or permission not granted, SIM slot not active,
-         *       no IMS registration check variant available on this build, ...)
-         */
-        val moder = this.moder ?: return null
-        try {
-            return moder.isIMSRegistered
-        } catch (_: IllegalStateException) {
-        }
-        return null
-    }
-
-    override fun onTileAdded() {
-        super.onTileAdded()
-        if (this.imsActivated == null) {
-            qsTile.state = Tile.STATE_UNAVAILABLE
-        }
-    }
-
-    private fun refreshStatus() {
-        val tile = qsTile ?: return
-        val imsActivated = this.imsActivated
-        tile.icon = Icon.createWithResource(this, iconRes)
-        tile.state =
-            when (imsActivated) {
-                true -> Tile.STATE_ACTIVE
-                false -> Tile.STATE_INACTIVE
-                null -> Tile.STATE_UNAVAILABLE
+            // While the shade is open the polling loop picks the result up; otherwise ask
+            // SystemUI to let the tile read it, so the closed tile does not keep "Restarting…".
+            withContext(Dispatchers.Main) {
+                if (listening == null) QsTiles.requestRefresh(app, this@IMSStatusQSTileService.javaClass)
             }
-        val status =
-            getString(
-                when (imsActivated) {
-                    true -> R.string.registered
-                    false -> R.string.unregistered
-                    null -> R.string.unknown
-                },
-            )
-        // Tile.subtitle is API 29+ and the app's minSdk is 28.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = status
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            tile.stateDescription = status
-        }
-        tile.updateTile()
-    }
-
-    override fun onStartListening() {
-        super.onStartListening()
-        this.refreshStatus()
-    }
-
-    override fun onClick() {
-        super.onClick()
-        moder?.restartIMSRegistration()
-        this.refreshStatus()
     }
 }

@@ -47,6 +47,7 @@ import androidx.navigation.NavController
 import dev.bluehouse.enablevolte.AdvancedTap
 import dev.bluehouse.enablevolte.AdvancedTapCounter
 import dev.bluehouse.enablevolte.AppExit
+import dev.bluehouse.enablevolte.QsTiles
 import dev.bluehouse.enablevolte.AutoApplyNotifier
 import dev.bluehouse.enablevolte.BindingDecision
 import dev.bluehouse.enablevolte.BootLog
@@ -189,6 +190,8 @@ fun Home(
                         }
                 }
             }
+        // The IMS tiles show the same thing; let them read it too.
+        QsTiles.requestRefresh(context)
     }
 
     // A new SIM list (PixelIMSApp reloads it on every ON_RESUME) or a fresh grant.

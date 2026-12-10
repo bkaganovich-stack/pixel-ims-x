@@ -1,115 +1,123 @@
 package dev.bluehouse.enablevolte
 
-import android.graphics.drawable.Icon
-import android.os.Build
-import android.service.quicksettings.Tile
-import android.service.quicksettings.TileService
 import android.telephony.CarrierConfigManager
-import androidx.annotation.DrawableRes
-import java.lang.IllegalStateException
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
 
-class SIM1VoLTEConfigToggleQSTileService : VoLTEConfigToggleQSTileService(0, R.drawable.ic_qs_volte_sim1)
+class SIM1VoLTEConfigToggleQSTileService :
+    VoLTEConfigToggleQSTileService(
+        0,
+        R.drawable.ic_qs_volte_sim1,
+        R.drawable.ic_qs_volte_sim1_off,
+        R.drawable.ic_qs_volte_sim1_unknown,
+    )
 
-class SIM2VoLTEConfigToggleQSTileService : VoLTEConfigToggleQSTileService(1, R.drawable.ic_qs_volte_sim2)
+class SIM2VoLTEConfigToggleQSTileService :
+    VoLTEConfigToggleQSTileService(
+        1,
+        R.drawable.ic_qs_volte_sim2,
+        R.drawable.ic_qs_volte_sim2_off,
+        R.drawable.ic_qs_volte_sim2_unknown,
+    )
 
+/** Upper bound for one write through the broker queue; normally well under a second. */
+private const val WRITE_TIMEOUT_S = 20L
+
+/**
+ * Turns VoLTE for one SIM on or off. A tap shows the new value with "Applying…" at once,
+ * writes it, saves it to the app's settings for this card (so auto-apply keeps it after a
+ * reboot), restarts IMS and shows what the system reads back.
+ */
 open class VoLTEConfigToggleQSTileService(
-    private val simSlotIndex: Int,
-    @DrawableRes private val iconRes: Int,
-) : TileService() {
-    @Suppress("ktlint:standard:property-naming")
-    private val TAG = "SIM${simSlotIndex}VoLTEConfigToggleQSTileService"
+    simSlotIndex: Int,
+    iconOn: Int,
+    iconOff: Int,
+    iconUnknown: Int,
+) : SimTileService(simSlotIndex, iconOn, iconOff, iconUnknown) {
+    override fun onOffText(on: Boolean): Int = if (on) R.string.enabled else R.string.disabled
 
-    init {
-        // Normally already done by PixelImsApplication; a no-op then.
-        HiddenApiAccess.ensure()
-    }
-
-    private val moder: SubscriptionModer? get() {
-        val carrierModer = CarrierModer(this.applicationContext)
-
+    private fun readVoLte(moder: SubscriptionModer): Boolean? =
         try {
-            if (checkShizukuPermission(0) == ShizukuStatus.GRANTED && carrierModer.deviceSupportsIMS) {
-                carrierModer.subscriptions
-                val sub =
-                    carrierModer.getActiveSubscriptionInfoForSimSlotIndex(this.simSlotIndex)
-                        ?: return null
-                return SubscriptionModer(this.applicationContext, sub.subscriptionId)
+            moder.isVoLteConfigEnabled
+        } catch (e: Exception) {
+            Log.w(tag, "cannot read VoLTE", e)
+            null
+        }
+
+    override fun readStatus(): QsTileStatus {
+        // A write in flight: the old value may still be read back; show where it is going.
+        QsTiles.applying[simSlotIndex]?.let { return QsTileStatus.Applying(it) }
+        val moder = resolveModer() ?: return QsTileStatus.Unknown
+        return readVoLte(moder)?.let { QsTileStatus.Settled(it) } ?: QsTileStatus.Unknown
+    }
+
+    override fun onTap() {
+        if (QsTiles.applying.containsKey(simSlotIndex)) return
+        val app = applicationContext
+        QsTiles.scope.launch {
+            val moder = resolveModer()
+            val before = moder?.let { readVoLte(it) }
+            if (moder == null || before == null) {
+                show(QsTileStatus.Unknown)
+                return@launch
             }
-        } catch (_: IllegalStateException) {
-        }
-        return null
-    }
-
-    private val volteEnabled: Boolean? get() {
-        /*
-         * true: VoLTE enabled
-         * false: VoLTE disabled
-         * null: cannot determine status (Shizuku not running or permission not granted, SIM slot not active, ...)
-         */
-        val moder = this.moder ?: return null
-        try {
-            return moder.isVoLteConfigEnabled
-        } catch (_: IllegalStateException) {
-        }
-        return null
-    }
-
-    override fun onTileAdded() {
-        super.onTileAdded()
-        if (this.volteEnabled == null) {
-            qsTile.state = Tile.STATE_UNAVAILABLE
-        }
-    }
-
-    override fun onStartListening() {
-        super.onStartListening()
-        this.render(this.volteEnabled)
-    }
-
-    private fun render(volteEnabled: Boolean?) {
-        val tile = qsTile ?: return
-        tile.icon = Icon.createWithResource(this, iconRes)
-        tile.state =
-            when (volteEnabled) {
-                true -> Tile.STATE_ACTIVE
-                false -> Tile.STATE_INACTIVE
-                null -> Tile.STATE_UNAVAILABLE
+            val repo = SettingsRepository(app)
+            val sim =
+                try {
+                    resolveSim(app, repo, moder.subscriptionId)
+                } catch (e: Exception) {
+                    Log.w(tag, "cannot resolve the SIM binding", e)
+                    null
+                }
+            // No identity (ICCID unreadable): the settings live in the slot's own bucket.
+            val storageSlot = sim?.storageSlot ?: simSlotIndex
+            val save = tileSave(sim?.awaitsChoice == true, repo.hasSettings(storageSlot))
+            if (save == TileSave.BLOCKED) {
+                show(QsTileStatus.NeedsApp(before))
+                return@launch
             }
-        val status =
-            getString(
-                when (volteEnabled) {
-                    true -> R.string.enabled
-                    false -> R.string.disabled
-                    null -> R.string.unknown
-                },
-            )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = status
+            val target = !before
+            if (QsTiles.applying.putIfAbsent(simSlotIndex, target) != null) return@launch
+            try {
+                show(QsTileStatus.Applying(target))
+                val result =
+                    try {
+                        moder
+                            .updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, target)
+                            .get(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
+                    } catch (e: Exception) {
+                        Log.w(tag, "VoLTE write did not finish", e)
+                        BrokerResult(false, "${e.javaClass.simpleName}: ${e.message}")
+                    }
+                if (result.ok) {
+                    if (save == TileSave.SAVE) {
+                        repo.loadSlotSettings(storageSlot)?.let {
+                            repo.saveSlotSettings(storageSlot, it.copy(voLTEEnabled = target), sim?.identity)
+                        }
+                    }
+                    // Not scheduleImsRestart: once the shade closes this process may be gone
+                    // before a delayed restart fires. Quick repeated taps are spaced out by
+                    // the reset gate in SubscriptionModer.resetImsNow.
+                    moder.restartIMSRegistration()
+                }
+                Log.i(tag, "VoLTE $before -> $target: ok=${result.ok} saved=$save")
+                show(afterWrite(target, result.ok, readVoLte(moder), before))
+            } finally {
+                QsTiles.applying.remove(simSlotIndex)
+            }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            tile.stateDescription = status
-        }
-        tile.updateTile()
     }
 
-    private fun toggleVoLTEStatus() {
-        val moder = this.moder ?: return
-        val volteEnabled = this.volteEnabled ?: return
-        moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, !volteEnabled)
-        // Not scheduleImsRestart: once the shade closes this process may be gone before a
-        // delayed restart fires. The reset is queued now; quick repeated taps are spaced
-        // out by the reset gate in SubscriptionModer.resetImsNow.
-        moder.restartIMSRegistration()
-        this.render(!volteEnabled)
-    }
-
-    // Called when the user taps on your tile in an active or inactive state.
-    override fun onClick() {
-        super.onClick()
-        if (isLocked) {
-            unlockAndRun { toggleVoLTEStatus() }
-        } else {
-            toggleVoLTEStatus()
+    /** Draws [status] if the shade is still open; otherwise asks SystemUI to read it later. */
+    private suspend fun show(status: QsTileStatus) =
+        withContext(Dispatchers.Main) {
+            if (listening != null) {
+                render(status)
+            } else if (status !is QsTileStatus.Applying) {
+                QsTiles.requestRefresh(applicationContext, this@VoLTEConfigToggleQSTileService.javaClass)
+            }
         }
-    }
 }

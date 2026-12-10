@@ -57,6 +57,7 @@ class AutoApplyWorker(
             repo.markApplied()
             BootLog.append(applicationContext, WORKER_TAG, "done, applied to $applied subscription(s)")
             AutoApplyNotifier.cancelFailed(applicationContext)
+            QsTiles.requestRefreshNowAndLater(applicationContext)
             Result.success()
         } catch (e: Throwable) {
             BootLog.appendError(applicationContext, WORKER_TAG, "apply failed, will retry", e)
