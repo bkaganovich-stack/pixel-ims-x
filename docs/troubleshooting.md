@@ -26,3 +26,15 @@ English version available [here](troubleshooting.en.md).
 ## 로그에 "key(s) did not take" 표시 (2.2.0 이상)
 
 Pixel IMS X는 적용 후 설정을 다시 읽어 확인합니다. 여기에 표시된 키는 시스템이나 통신사 앱이 다른 값으로 덮어쓴 것이며, 나머지 설정은 적용된 상태이고 쓰기를 반복하지 않습니다. SIM 탭에서 **Reset all settings**를 누르고 재부팅한 뒤 기능을 다시 켜 보세요. 계속 적용되지 않는 키가 있으면 로그 줄과 기종, 통신사를 함께 알려 주세요.
+
+## VoLTE를 켰지만 통신사에서 작동하지 않음: VoLTE 고급 설정 (2.4.0 이상)
+
+일부 통신사는 VoLTE를 별도로 프로비저닝해야 하며, 통신사가 확인할 때까지 휴대전화는 VoLTE를 켜지 않습니다. **Home** 탭에서 버전 번호를 7번 누르면 각 SIM 탭 맨 아래 **Miscellaneous**(기타)에 **Advanced VoLTE settings**(VoLTE 고급 설정)가 나타납니다. **Mark VoLTE as provisioned**와 **Skip the VoLTE provisioning check**를 켠 뒤 재부팅해 보세요. 스위치를 누르기 전에는 통신사 값이 적용되며, **Reset all settings**는 모든 설정을 통신사 값으로 되돌립니다. 대부분의 휴대전화에는 필요하지 않습니다.
+
+## Home 탭의 "The app stopped unexpectedly" 카드 (2.4.0 이상)
+
+카드를 마지막으로 닫은 뒤 Pixel IMS X가 비정상 종료되었거나 응답하지 않았습니다(Android 11 이상). **Share report**(보고서 공유)는 앱·Android 버전, 기종, 오류, 앱 로그의 끝부분이 담긴 텍스트 보고서를 공유 시트로 엽니다. 전화번호, ICCID, IMSI, 이메일 주소는 가려지며, 앱을 고르기 전에는 아무것도 전송되지 않습니다. 보고서를 GitHub 이슈에 첨부해 주세요. **Dismiss**(닫기)를 누르면 다음 오류까지 카드가 숨겨집니다.
+
+## 재부팅 없이 다른 SIM을 넣은 경우 (2.4.0 이상)
+
+Android는 통신사 설정 오버라이드를 카드가 아니라 SIM 슬롯별로 보관하며, 카드를 빼도 지우지 않습니다. 그래서 재부팅 없이 넣은 카드나 다른 eSIM 프로필이 이전 카드용 설정으로 동작할 수 있습니다. 2.4.0부터는 새 카드에 저장된 설정이 없으면 자동 적용이 해당 슬롯을 비우고 IMS를 다시 시작하며, 로그에 "found the overrides written for SIM …, clearing them"이 남습니다. **Auto-apply**(자동 적용)가 켜져 있어야 합니다. 슬롯에 다른 도구의 오버라이드가 있으면 지우지 않으니, 휴대전화를 재부팅하세요.

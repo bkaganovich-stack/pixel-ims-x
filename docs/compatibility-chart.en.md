@@ -119,3 +119,10 @@ On AOSP ImsStack, two IMS resets of one slot less than about a second apart brea
 ### 2.3.4
 
 2.3.4 only completes the Japanese and Chinese translations, so the 2.3.3 table above still applies. Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-09: installed over 2.3.3, forced bytecode verification reports no errors, and Shizuku, the SIM screens, applying settings and the QS tiles work. The release passed the automated release check on an Android 16 emulator.
+
+## Pixel IMS X 2.4.0: advanced VoLTE, crash reports, SIM swap by model
+
+| Model                         | IMS stack       | Installs over 2.3.4 | Carrier config unchanged | Notes |
+| ----------------------------- | --------------- | ------------------- | ------------------------ | ----- |
+| Pixel 6 – 10 (all variants)   | Shannon         | ?                   | ?                        |       |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack   | Yes                 | Yes                      | Pixel 11 Pro XL, `CP4A.261205.008.B2`, 2026-12-10, two SIMs (physical and eSIM). Forced bytecode verification reports no errors. `dumpsys carrier_config` overrides of both slots are identical before and after the update. The advanced VoLTE settings (7 taps on the version), the crash report card and the QS tiles work. Clearing another card's overrides after a SIM swap is not checked on a device yet. |
