@@ -97,7 +97,7 @@ The app primarily modifies these `CarrierConfigManager` keys:
 ## Important Development Notes
 
 ### Hidden API Bypass
-`HiddenApiAccess.ensure()` (`HiddenApiAccess.kt`) adds the hidden API exemptions `"L"` (classes) and `"I"` (interfaces) once per process. `PixelImsApplication.onCreate` calls it before any telephony call; the QS tiles call it too, which is then a no-op. Don't call `HiddenApiBypass.addHiddenApiExemptions` anywhere else: Android 17 warns that repeated grants may be ignored or refused.
+`HiddenApiAccess.ensure()` (`HiddenApiAccess.kt`) adds the hidden API exemptions `"L"` (classes) and `"I"` (interfaces) once per process, in one `addHiddenApiExemptions("L", "I")` call (each call ends in its own `VMRuntime.setHiddenApiExemptions`). `PixelImsApplication.onCreate` calls it before any telephony call; the QS tiles call it too, which is then a no-op. Don't call `HiddenApiBypass.addHiddenApiExemptions` anywhere else: Android 17 warns that repeated grants may be ignored or refused.
 
 ### Interface Caching
 The `Moder` class implements `loadCachedInterface()` to cache Binder interfaces and avoid repeated service lookups, improving performance.

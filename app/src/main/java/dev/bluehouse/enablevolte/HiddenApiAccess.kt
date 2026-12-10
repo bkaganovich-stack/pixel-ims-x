@@ -40,7 +40,9 @@ object HiddenApiAccess {
         OnceGate(
             grant = {
                 // "L" for classes, "I" for interfaces: every hidden telephony type we use.
-                val ok = HiddenApiBypass.addHiddenApiExemptions("L") and HiddenApiBypass.addHiddenApiExemptions("I")
+                // One call with both prefixes: each call ends in its own
+                // VMRuntime.setHiddenApiExemptions, and Android 17 warns on the second.
+                val ok = HiddenApiBypass.addHiddenApiExemptions("L", "I")
                 if (!ok) {
                     Log.w(HIDDEN_API_TAG, "addHiddenApiExemptions returned false")
                     context?.let { BootLog.append(it, HIDDEN_API_TAG, "addHiddenApiExemptions returned false") }
