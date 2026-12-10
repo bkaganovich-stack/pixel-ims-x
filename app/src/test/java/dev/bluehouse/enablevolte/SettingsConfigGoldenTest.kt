@@ -1,6 +1,7 @@
 package dev.bluehouse.enablevolte
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -139,5 +140,59 @@ class SettingsConfigGoldenTest {
     fun userAgentOnlyWhenSet() {
         val config = buildSettingsConfig(defaults.copy(userAgent = "UA/1"), sdk36)
         assertEquals("UA/1", config["ims.ims_user_agent_string"])
+    }
+
+    /**
+     * Invariant 2 of docs/plans/2026-12-09-upstream-scan-port.md, for the app's own writes
+     * while item E is on hold: nothing applyAllSettings writes is an emergency call key.
+     * Covers every switch on and off, every USSD/SMS choice and Android 28 to 36. A key added
+     * by a later item that trips this needs the owner's decision first.
+     */
+    @Test
+    fun appNeverWritesAnEmergencyKey() {
+        val allOn =
+            defaults.copy(
+                voLTEEnabled = true,
+                persistentVoLTE = true,
+                voNREnabled = true,
+                nrSAEnabled = true,
+                crossSIMEnabled = true,
+                voWiFiEnabled = true,
+                voWiFiEnabledWhileRoaming = true,
+                showIMSinSIMInfo = true,
+                allowAddingAPNs = true,
+                showVoWifiMode = true,
+                showVoWifiRoamingMode = true,
+                wfcSpnFormatIndex = 1,
+                showVoWifiIcon = true,
+                alwaysDataRATIcon = true,
+                supportWfcWifiOnly = true,
+                vtEnabled = true,
+                ssOverUtEnabled = true,
+                ssOverCDMAEnabled = true,
+                show4GForLteEnabled = true,
+                hideEnhancedDataIconEnabled = true,
+                is4GPlusEnabled = true,
+                userAgent = "UA/1",
+            )
+        val choices = listOf(true, false, null)
+        for (base in listOf(defaults, allOn, allOn.copy(voWiFiEnabled = false), allOn.copy(preferWifiCallingByDefault = false))) {
+            for (ussd in choices) {
+                for (sms in choices) {
+                    for (sdk in 28..36) {
+                        val keys = buildSettingsConfig(base.copy(ussdOverIms = ussd, smsOverIms = sms), sdk).keys
+                        keys.forEach { assertFalse("$it (sdk $sdk)", looksLikeEmergencyKey(it)) }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The rule item E used (EmergencyKeys.kt in 8b5810a), kept here for the test only. */
+    private fun looksLikeEmergencyKey(key: String): Boolean {
+        val name = key.lowercase()
+        if (name.startsWith("imsemergency.") || name.startsWith("gps.")) return true
+        val words = setOf("emergency", "ecbm", "ecm", "e911", "t911", "esos", "sos", "psap")
+        return name.split('.', '_').any { it in words }
     }
 }
