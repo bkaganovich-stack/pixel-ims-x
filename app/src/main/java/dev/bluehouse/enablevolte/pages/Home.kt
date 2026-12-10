@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
+import dev.bluehouse.enablevolte.AdvancedTap
+import dev.bluehouse.enablevolte.AdvancedTapCounter
 import dev.bluehouse.enablevolte.AutoApplyNotifier
 import dev.bluehouse.enablevolte.BindingDecision
 import dev.bluehouse.enablevolte.BootLog
@@ -88,6 +90,8 @@ fun Home(
     val carrierModer = remember { CarrierModer(context) }
     val scrollState = rememberScrollState()
     val repo = remember { SettingsRepository(context) }
+    val advancedTaps = remember { AdvancedTapCounter() }
+    var advancedToast by remember { mutableStateOf<Toast?>(null) }
     val scope = rememberCoroutineScope()
 
     var shizukuEnabled by rememberSaveable { mutableStateOf(false) }
@@ -241,6 +245,10 @@ fun Home(
                             preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true,
                             ussdOverIms = saved?.ussdOverIms,
                             smsOverIms = saved?.smsOverIms,
+                            voLteProvisioned = saved?.voLteProvisioned,
+                            voLteProvisioningNotRequired = saved?.voLteProvisioningNotRequired,
+                            voLteWhileRoaming = saved?.voLteWhileRoaming,
+                            voWifiOnByDefault = saved?.voWifiOnByDefault,
                         )
                     }
                 repo.saveSlotSettings(slot, current, sim.identity)
@@ -462,18 +470,41 @@ fun Home(
         }
 
         HeaderText(text = stringResource(R.string.version))
-        if (newerVersion.isNotEmpty()) {
-            ClickablePropertyView(
-                label = BuildConfig.VERSION_NAME,
-                value = stringResource(R.string.newer_version_available, newerVersion),
-            ) {
-                val url = releaseUrl(newerVersion)
-                val i = Intent(Intent.ACTION_VIEW)
-                i.data = url.toUri()
-                context.startActivity(i, null)
+        // Tapping the version 7 times shows the advanced settings on the SIM screens, like
+        // Developer options in Android. The release link is its own button so taps can count.
+        ClickablePropertyView(
+            label = BuildConfig.VERSION_NAME,
+            value =
+                if (newerVersion.isNotEmpty()) {
+                    stringResource(R.string.newer_version_available, newerVersion)
+                } else {
+                    stringResource(R.string.running_latest_version)
+                },
+        ) {
+            val message =
+                when (val tap = advancedTaps.tap(repo.advancedSettingsShown)) {
+                    AdvancedTap.Counting -> null
+                    is AdvancedTap.Remaining ->
+                        context.resources.getQuantityString(R.plurals.advanced_taps_left, tap.left, tap.left)
+                    AdvancedTap.Shown -> {
+                        repo.advancedSettingsShown = true
+                        context.getString(R.string.advanced_settings_now_shown)
+                    }
+                    AdvancedTap.AlreadyShown -> context.getString(R.string.advanced_settings_already_shown)
+                }
+            message?.let {
+                advancedToast?.cancel()
+                advancedToast = Toast.makeText(context, it, Toast.LENGTH_SHORT).also { toast -> toast.show() }
             }
-        } else {
-            StringPropertyView(label = BuildConfig.VERSION_NAME, value = stringResource(R.string.running_latest_version))
+        }
+        if (newerVersion.isNotEmpty()) {
+            TextButton(onClick = {
+                val i = Intent(Intent.ACTION_VIEW)
+                i.data = releaseUrl(newerVersion).toUri()
+                context.startActivity(i, null)
+            }) {
+                Text(stringResource(R.string.open_release_page))
+            }
         }
         HeaderText(text = stringResource(R.string.permissions_capabilities))
         BooleanPropertyView(label = stringResource(R.string.shizuku_service_running), toggled = shizukuEnabled)

@@ -91,8 +91,40 @@ class SettingsJsonTest {
         assertEquals("2.2.0", root.getString("version"))
         val slot = root.getJSONArray("slots").getJSONObject(0)
         val keys = slot.keys().asSequence().toList()
-        assertEquals(26, keys.size)
+        assertEquals(30, keys.size)
         assertFalse(keys.any { it == "sim" || it.contains("identity", ignoreCase = true) || it.contains("iccid", ignoreCase = true) })
         assertTrue(slot.isNull("ussdOverIms"))
+    }
+
+    @Test
+    fun `2_3_3 file has no Advanced VoLTE fields and imports them as unmanaged`() {
+        val json =
+            """{"version": "2.3.3", "app": "pixel-ims", "slots": [
+              {"slotIndex": 0, $commonFields, "persistentVoLTE": false, "nrSAEnabled": false, "userAgent": "",
+               "preferWifiCallingByDefault": true, "ussdOverIms": null, "smsOverIms": null}]}"""
+        val settings = parseSettingsJson(json).single().second
+        assertNull(settings.voLteProvisioned)
+        assertNull(settings.voLteProvisioningNotRequired)
+        assertNull(settings.voLteWhileRoaming)
+        assertNull(settings.voWifiOnByDefault)
+    }
+
+    @Test
+    fun `Advanced VoLTE fields survive export and import`() {
+        val settings =
+            parseSettingsJson(
+                """{"app": "pixel-ims", "slots": [{"slotIndex": 0, $commonFields, "userAgent": ""}]}""",
+            ).single().second.copy(
+                voLteProvisioned = true,
+                voLteProvisioningNotRequired = false,
+                voLteWhileRoaming = null,
+                voWifiOnByDefault = true,
+            )
+        val back = parseSettingsJson(settingsToJson(listOf(0 to settings), "2.4.0")).single().second
+        assertEquals(settings, back)
+        assertEquals(true, back.voLteProvisioned)
+        assertEquals(false, back.voLteProvisioningNotRequired)
+        assertNull(back.voLteWhileRoaming)
+        assertEquals(true, back.voWifiOnByDefault)
     }
 }

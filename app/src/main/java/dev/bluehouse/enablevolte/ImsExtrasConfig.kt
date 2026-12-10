@@ -69,11 +69,28 @@ fun buildImsExtras(
         }
     }
 
+    // Item 2, "Advanced VoLTE": each key only once the user has tapped its switch (null
+    // writes nothing), and only from the Android version that has the constant.
+    settings.voLteProvisioned?.let { extras[CarrierConfigManager.KEY_CARRIER_VOLTE_PROVISIONED_BOOL] = it }
+    settings.voLteProvisioningNotRequired?.let {
+        extras[CarrierConfigManager.KEY_CARRIER_VOLTE_PROVISIONING_REQUIRED_BOOL] = !it
+    }
+    if (sdk >= SDK_TIRAMISU) {
+        settings.voLteWhileRoaming?.let { extras[CarrierConfigManager.ImsVoice.KEY_CARRIER_VOLTE_ROAMING_AVAILABLE_BOOL] = it }
+    }
+    // Like the default mode above: only with VoWiFi on, and only the default. A choice made
+    // in the SIM settings is stored in siminfo and wins.
+    if (sdk >= SDK_R && settings.voWiFiEnabled) {
+        settings.voWifiOnByDefault?.let { extras[CarrierConfigManager.KEY_CARRIER_DEFAULT_WFC_IMS_ENABLED_BOOL] = it }
+    }
+
     return extras
 }
 
-/** Build.VERSION_CODES.S, spelled out so the pure code needs no Android class at runtime. */
+// Build.VERSION_CODES, spelled out so the pure code needs no Android class at runtime.
+private const val SDK_R = 30
 private const val SDK_S = 31
+private const val SDK_TIRAMISU = 33
 
 /** Copies the result of [buildImsExtras] into [bundle]. */
 fun putImsExtras(
