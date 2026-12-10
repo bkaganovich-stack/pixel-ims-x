@@ -20,6 +20,7 @@ class SettingsRepository(private val context: Context) {
     companion object {
         private const val PREFS_NAME = "pixel_ims_settings"
         private const val KEY_AUTO_APPLY_ENABLED = "auto_apply_on_reboot"
+        private const val KEY_ADVANCED_SETTINGS_SHOWN = "advanced_settings_shown"
         private const val KEY_LAST_APPLIED_BOOT_ID = "last_applied_boot_id"
         private const val KEY_LAST_APPLIED_AT = "last_applied_at"
         private const val KEY_LAST_APPLIED_FINGERPRINT = "last_applied_fingerprint"
@@ -60,6 +61,11 @@ class SettingsRepository(private val context: Context) {
     var autoApplyEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_APPLY_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_APPLY_ENABLED, value).apply()
+
+    /** The advanced settings are shown on the SIM screens; see [AdvancedTapCounter]. */
+    var advancedSettingsShown: Boolean
+        get() = prefs.getBoolean(KEY_ADVANCED_SETTINGS_SHOWN, false)
+        set(value) = prefs.edit().putBoolean(KEY_ADVANCED_SETTINGS_SHOWN, value).apply()
 
     /**
      * Whether the UI takes the system's dynamic colors (Material You, Android 12+) rather than

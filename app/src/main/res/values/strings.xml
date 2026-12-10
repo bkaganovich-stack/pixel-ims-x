@@ -212,11 +212,25 @@
     <string name="appearance">Appearance</string>
     <string name="use_system_colors">Use system colors</string>
     <string name="use_system_colors_hint">Follow the wallpaper colors (Material You). Off: the app\'s own monochrome palette.</string>
-    <string name="advanced_volte">Advanced VoLTE</string>
+    <string name="advanced_volte">Advanced VoLTE settings</string>
     <string name="volte_provisioned">Mark VoLTE as provisioned</string>
     <string name="volte_provisioning_not_required">Skip the VoLTE provisioning check</string>
     <string name="volte_provisioning_hint">Only for carriers where VoLTE stays unavailable after it is enabled. Leave off otherwise.</string>
     <string name="volte_while_roaming">VoLTE while roaming</string>
     <string name="vowifi_on_by_default">Wi-Fi calling on by default</string>
     <string name="vowifi_on_by_default_hint">Only the default: if you have turned Wi-Fi calling on or off in the SIM settings, that choice stays.</string>
+    <string name="advanced_volte_intro">Most phones don\'t need these. Change them only if VoLTE stays unavailable with your carrier after it is enabled. Until you tap a switch, the carrier\'s value applies; \"Reset all settings\" undoes your changes.</string>
+    <string name="value_from_carrier">Carrier\'s value</string>
+    <string name="value_set_by_you">Set by you</string>
+    <string name="needs_vowifi_on">Needs VoWiFi on.</string>
+    <string name="advanced_shown_while_set">Shown while any of these is set by you. \"Reset all settings\" returns them to the carrier\'s values.</string>
+    <string name="hide_advanced_settings">Hide advanced settings</string>
+    <string name="hide_advanced_settings_hint">Tap the version on the Home screen 7 times to show them again.</string>
+    <string name="advanced_settings_now_shown">Advanced VoLTE settings are now shown on the SIM screens, under Miscellaneous.</string>
+    <string name="advanced_settings_already_shown">Advanced VoLTE settings are already shown on the SIM screens.</string>
+    <string name="open_release_page">Open the release page</string>
+    <plurals name="advanced_taps_left">
+        <item quantity="one">%d more tap to show advanced settings</item>
+        <item quantity="other">%d more taps to show advanced settings</item>
+    </plurals>
 </resources>

@@ -226,6 +226,16 @@ The app wrote the settings, but when it checked, some keys read back with anothe
 * If a key is never accepted, check the conflicting apps section on the **Home** tab and send the log line together with your phone model and carrier.
 </details>
 
+<details>
+<summary><b>8. VoLTE is on, but it never starts working with my carrier: advanced VoLTE settings</b></summary>
+<br>
+
+Some carriers require VoLTE to be provisioned separately, and the phone keeps it off until the carrier confirms it. For these cases Pixel IMS X has hidden **Advanced VoLTE settings**. Most phones don't need them, so they are not shown by default.
+* On the **Home** tab, tap the version number 7 times, the way you turn on Developer options in Android. The section then appears at the bottom of each SIM screen, under **Miscellaneous**.
+* **Mark VoLTE as provisioned** and **Skip the VoLTE provisioning check**: only if VoLTE stays unavailable after it is enabled. Also there: **VoLTE while roaming** (Android 13+) and **Wi-Fi calling on by default** (Android 11+, with VoWiFi on).
+* Until you tap a switch, the carrier's value applies (labelled "Carrier's value"). **Reset all settings** returns all of them to the carrier's values. **Hide advanced settings** hides the section again, as long as none of them is set by you.
+</details>
+
 ---
 
 ## 🧩 What this fork adds and building from source

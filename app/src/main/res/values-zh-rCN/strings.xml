@@ -212,4 +212,17 @@
     <string name="volte_while_roaming">漫游时使用 VoLTE</string>
     <string name="vowifi_on_by_default">默认开启 WLAN 通话</string>
     <string name="vowifi_on_by_default_hint">仅更改默认值：如果您已在 SIM 卡设置中开启或关闭 WLAN 通话，将保留您的选择。</string>
+    <string name="advanced_volte_intro">大多数手机不需要这些设置。仅当启用后您的运营商仍无法使用 VoLTE 时才更改。在您点按开关之前，使用运营商的值；“重置所有设置”可撤销您的更改。</string>
+    <string name="value_from_carrier">运营商的值</string>
+    <string name="value_set_by_you">由您设置</string>
+    <string name="needs_vowifi_on">需要开启 VoWiFi。</string>
+    <string name="advanced_shown_while_set">只要其中任一项由您设置，此部分就会显示。“重置所有设置”会恢复运营商的值。</string>
+    <string name="hide_advanced_settings">隐藏高级设置</string>
+    <string name="hide_advanced_settings_hint">在主屏幕上点按版本号 7 次即可再次显示。</string>
+    <string name="advanced_settings_now_shown">VoLTE 高级设置现已显示在 SIM 卡页面的“其他”中。</string>
+    <string name="advanced_settings_already_shown">VoLTE 高级设置已显示在 SIM 卡页面中。</string>
+    <string name="open_release_page">打开发布页面</string>
+    <plurals name="advanced_taps_left">
+        <item quantity="other">再点按 %d 次即可显示高级设置</item>
+    </plurals>
 </resources>

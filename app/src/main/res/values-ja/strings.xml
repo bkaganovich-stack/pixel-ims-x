@@ -212,4 +212,17 @@
     <string name="volte_while_roaming">ローミング中の VoLTE</string>
     <string name="vowifi_on_by_default">Wi-Fi 通話をデフォルトでオン</string>
     <string name="vowifi_on_by_default_hint">デフォルト値のみを変更します。SIM 設定で Wi-Fi 通話をオンまたはオフにしている場合は、その選択が優先されます。</string>
+    <string name="advanced_volte_intro">ほとんどの端末では不要です。有効にしてもキャリアで VoLTE が使えないままの場合にのみ変更してください。スイッチを操作するまではキャリアの値が使われます。「すべての設定をリセット」で変更を元に戻せます。</string>
+    <string name="value_from_carrier">キャリアの値</string>
+    <string name="value_set_by_you">ユーザーが設定</string>
+    <string name="needs_vowifi_on">VoWiFi をオンにする必要があります。</string>
+    <string name="advanced_shown_while_set">いずれかを設定している間は表示されます。「すべての設定をリセット」でキャリアの値に戻ります。</string>
+    <string name="hide_advanced_settings">詳細設定を非表示</string>
+    <string name="hide_advanced_settings_hint">再表示するには、ホーム画面のバージョンを 7 回タップしてください。</string>
+    <string name="advanced_settings_now_shown">VoLTE の詳細設定が SIM 画面の「その他」に表示されるようになりました。</string>
+    <string name="advanced_settings_already_shown">VoLTE の詳細設定はすでに SIM 画面に表示されています。</string>
+    <string name="open_release_page">リリースページを開く</string>
+    <plurals name="advanced_taps_left">
+        <item quantity="other">あと %d 回タップすると詳細設定が表示されます</item>
+    </plurals>
 </resources>

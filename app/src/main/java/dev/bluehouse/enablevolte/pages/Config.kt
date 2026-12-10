@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +46,7 @@ import dev.bluehouse.enablevolte.ShizukuStatus
 import dev.bluehouse.enablevolte.SubscriptionModer
 import dev.bluehouse.enablevolte.SubscriptionSettings
 import dev.bluehouse.enablevolte.checkShizukuPermission
+import dev.bluehouse.enablevolte.hasManagedAdvanced
 import dev.bluehouse.enablevolte.components.BooleanPropertyView
 import dev.bluehouse.enablevolte.components.ClickablePropertyView
 import dev.bluehouse.enablevolte.components.HeaderText
@@ -117,6 +117,9 @@ fun Config(
     var voLteWhileRoaming by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var liveVoLteWhileRoaming by rememberSaveable { mutableStateOf(false) }
     var voWifiOnByDefault by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // The advanced block is shown after 7 taps on the version (Home), or while any of its
+    // settings is set: an applied setting must never be out of sight.
+    var advancedShown by rememberSaveable { mutableStateOf(repo.advancedSettingsShown) }
     var liveVoWifiOnByDefault by rememberSaveable { mutableStateOf(false) }
     val isShannon = remember { ImsStackDetector.get(context) == ImsStack.SHANNON }
     var loading by rememberSaveable { mutableStateOf(true) }
@@ -204,6 +207,8 @@ fun Config(
             voLteProvisioningNotRequired = saved?.voLteProvisioningNotRequired
             voLteWhileRoaming = saved?.voLteWhileRoaming
             voWifiOnByDefault = saved?.voWifiOnByDefault
+            // Re-read: the version taps on Home may have changed it since this screen was saved.
+            advancedShown = repo.advancedSettingsShown
             liveVoLteProvisioned =
                 try {
                     moder.isVoLteProvisionedConfig
@@ -423,45 +428,6 @@ fun Config(
                 color = MaterialTheme.colorScheme.outline,
             )
 
-            // Advanced VoLTE (item 2). Each switch shows the live value until tapped; the
-            // first tap makes the key managed, written now and by auto-apply.
-            Text(
-                text = stringResource(R.string.advanced_volte),
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            BooleanPropertyView(
-                label = stringResource(R.string.volte_provisioned),
-                toggled = voLteProvisioned ?: liveVoLteProvisioned,
-            ) {
-                voLteProvisioned = !(voLteProvisioned ?: liveVoLteProvisioned)
-                saveCurrentSettings()
-                moder.applyImsExtras(currentSettings())
-            }
-            BooleanPropertyView(
-                label = stringResource(R.string.volte_provisioning_not_required),
-                toggled = voLteProvisioningNotRequired ?: liveVoLteProvisioningNotRequired,
-            ) {
-                voLteProvisioningNotRequired = !(voLteProvisioningNotRequired ?: liveVoLteProvisioningNotRequired)
-                saveCurrentSettings()
-                moder.applyImsExtras(currentSettings())
-            }
-            Text(
-                text = stringResource(R.string.volte_provisioning_hint),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.outline,
-            )
-            BooleanPropertyView(
-                label = stringResource(R.string.volte_while_roaming),
-                toggled = voLteWhileRoaming ?: liveVoLteWhileRoaming,
-                minSdk = VERSION_CODES.TIRAMISU,
-            ) {
-                if (VERSION.SDK_INT >= VERSION_CODES.TIRAMISU) {
-                    voLteWhileRoaming = !(voLteWhileRoaming ?: liveVoLteWhileRoaming)
-                    saveCurrentSettings()
-                    moder.applyImsExtras(currentSettings())
-                }
-            }
 
             BooleanPropertyView(
                 label = stringResource(R.string.enable_vonr),
@@ -545,24 +511,6 @@ fun Config(
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.outline,
             )
-            if (voWiFiEnabled) {
-                BooleanPropertyView(
-                    label = stringResource(R.string.vowifi_on_by_default),
-                    toggled = voWifiOnByDefault ?: liveVoWifiOnByDefault,
-                    minSdk = VERSION_CODES.R,
-                ) {
-                    if (VERSION.SDK_INT >= VERSION_CODES.R) {
-                        voWifiOnByDefault = !(voWifiOnByDefault ?: liveVoWifiOnByDefault)
-                        saveCurrentSettings()
-                        moder.applyImsExtras(currentSettings())
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.vowifi_on_by_default_hint),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.outline,
-                )
-            }
             if (VERSION.SDK_INT >= VERSION_CODES.Q) {
                 BooleanPropertyView(
                     label = stringResource(R.string.enable_ss_over_ut),
@@ -969,6 +917,90 @@ fun Config(
             ) {
                 moder.restartIMSRegistration()
             }
+
+            val advancedManaged = hasManagedAdvanced(currentSettings())
+            if (advancedShown || advancedManaged) {
+                // Advanced VoLTE (item 2). Each switch shows the carrier's value until tapped;
+                // the first tap makes the key managed, written now and by auto-apply.
+                HeaderText(text = stringResource(R.string.advanced_volte))
+                Text(
+                    text = stringResource(R.string.advanced_volte_intro),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+                AdvancedSwitch(
+                    label = stringResource(R.string.volte_provisioned),
+                    managed = voLteProvisioned != null,
+                    toggled = voLteProvisioned ?: liveVoLteProvisioned,
+                ) {
+                    voLteProvisioned = !(voLteProvisioned ?: liveVoLteProvisioned)
+                    saveCurrentSettings()
+                    moder.applyImsExtras(currentSettings())
+                }
+                AdvancedSwitch(
+                    label = stringResource(R.string.volte_provisioning_not_required),
+                    managed = voLteProvisioningNotRequired != null,
+                    toggled = voLteProvisioningNotRequired ?: liveVoLteProvisioningNotRequired,
+                ) {
+                    voLteProvisioningNotRequired = !(voLteProvisioningNotRequired ?: liveVoLteProvisioningNotRequired)
+                    saveCurrentSettings()
+                    moder.applyImsExtras(currentSettings())
+                }
+                Text(
+                    text = stringResource(R.string.volte_provisioning_hint),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+                AdvancedSwitch(
+                    label = stringResource(R.string.volte_while_roaming),
+                    managed = voLteWhileRoaming != null,
+                    toggled = voLteWhileRoaming ?: liveVoLteWhileRoaming,
+                    minSdk = VERSION_CODES.TIRAMISU,
+                ) {
+                    if (VERSION.SDK_INT >= VERSION_CODES.TIRAMISU) {
+                        voLteWhileRoaming = !(voLteWhileRoaming ?: liveVoLteWhileRoaming)
+                        saveCurrentSettings()
+                        moder.applyImsExtras(currentSettings())
+                    }
+                }
+                AdvancedSwitch(
+                    label = stringResource(R.string.vowifi_on_by_default),
+                    managed = voWifiOnByDefault != null,
+                    toggled = voWifiOnByDefault ?: liveVoWifiOnByDefault,
+                    minSdk = VERSION_CODES.R,
+                    enabled = voWiFiEnabled,
+                ) {
+                    if (VERSION.SDK_INT >= VERSION_CODES.R && voWiFiEnabled) {
+                        voWifiOnByDefault = !(voWifiOnByDefault ?: liveVoWifiOnByDefault)
+                        saveCurrentSettings()
+                        moder.applyImsExtras(currentSettings())
+                    }
+                }
+                Text(
+                    text =
+                        stringResource(
+                            if (voWiFiEnabled) R.string.vowifi_on_by_default_hint else R.string.needs_vowifi_on,
+                        ),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+                if (advancedManaged) {
+                    Text(
+                        text = stringResource(R.string.advanced_shown_while_set),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    )
+                } else {
+                    ClickablePropertyView(
+                        label = stringResource(R.string.hide_advanced_settings),
+                        value = stringResource(R.string.hide_advanced_settings_hint),
+                    ) {
+                        repo.advancedSettingsShown = false
+                        advancedShown = false
+                    }
+                }
+            }
         }
     }
 }
@@ -999,4 +1031,23 @@ private fun ForeignSettingsBanner(
             }
         }
     }
+}
+
+/** A switch of the advanced block, with whose value it shows: the carrier's or the user's. */
+@Composable
+private fun AdvancedSwitch(
+    label: String,
+    managed: Boolean,
+    toggled: Boolean,
+    minSdk: Int = VERSION.SDK_INT,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    BooleanPropertyView(label = label, toggled = toggled, enabled = enabled, minSdk = minSdk) { onClick() }
+    Text(
+        text = stringResource(if (managed) R.string.value_set_by_you else R.string.value_from_carrier),
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.outline,
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
 }
