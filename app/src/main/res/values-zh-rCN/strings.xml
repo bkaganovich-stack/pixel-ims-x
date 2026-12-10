@@ -205,4 +205,11 @@
     <string name="notification_channel_name">自动应用服务</string>
     <string name="notification_channel_description">在设备重启后应用已保存的 IMS 设置</string>
     <string name="notification_applying_settings">正在应用 IMS 设置…</string>
+    <string name="advanced_volte">VoLTE 高级设置</string>
+    <string name="volte_provisioned">将 VoLTE 视为已开通</string>
+    <string name="volte_provisioning_not_required">跳过 VoLTE 开通检查</string>
+    <string name="volte_provisioning_hint">仅适用于启用后 VoLTE 仍不可用的运营商。其他情况请保持关闭。</string>
+    <string name="volte_while_roaming">漫游时使用 VoLTE</string>
+    <string name="vowifi_on_by_default">默认开启 WLAN 通话</string>
+    <string name="vowifi_on_by_default_hint">仅更改默认值：如果您已在 SIM 卡设置中开启或关闭 WLAN 通话，将保留您的选择。</string>
 </resources>

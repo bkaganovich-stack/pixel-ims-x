@@ -212,4 +212,11 @@
     <string name="appearance">Appearance</string>
     <string name="use_system_colors">Use system colors</string>
     <string name="use_system_colors_hint">Follow the wallpaper colors (Material You). Off: the app\'s own monochrome palette.</string>
+    <string name="advanced_volte">Advanced VoLTE</string>
+    <string name="volte_provisioned">Mark VoLTE as provisioned</string>
+    <string name="volte_provisioning_not_required">Skip the VoLTE provisioning check</string>
+    <string name="volte_provisioning_hint">Only for carriers where VoLTE stays unavailable after it is enabled. Leave off otherwise.</string>
+    <string name="volte_while_roaming">VoLTE while roaming</string>
+    <string name="vowifi_on_by_default">Wi-Fi calling on by default</string>
+    <string name="vowifi_on_by_default_hint">Only the default: if you have turned Wi-Fi calling on or off in the SIM settings, that choice stays.</string>
 </resources>

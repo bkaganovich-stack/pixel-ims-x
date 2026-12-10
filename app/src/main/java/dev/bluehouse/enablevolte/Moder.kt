@@ -1105,6 +1105,21 @@ class SubscriptionModer(
     val userAgentConfig: String
         get() = this.getStringValue(KEY_IMS_USER_AGENT) ?: ""
 
+    // Live values behind the "Advanced VoLTE" switches (item 2), shown while unmanaged.
+    val isVoLteProvisionedConfig: Boolean
+        get() = this.getBooleanValue(CarrierConfigManager.KEY_CARRIER_VOLTE_PROVISIONED_BOOL)
+
+    val isVoLteProvisioningNotRequiredConfig: Boolean
+        get() = !this.getBooleanValue(CarrierConfigManager.KEY_CARRIER_VOLTE_PROVISIONING_REQUIRED_BOOL)
+
+    val isVoLteWhileRoamingConfig: Boolean
+        @RequiresApi(VERSION_CODES.TIRAMISU)
+        get() = this.getBooleanValue(CarrierConfigManager.ImsVoice.KEY_CARRIER_VOLTE_ROAMING_AVAILABLE_BOOL)
+
+    val isVoWifiOnByDefaultConfig: Boolean
+        @RequiresApi(VERSION_CODES.R)
+        get() = this.getBooleanValue(CarrierConfigManager.KEY_CARRIER_DEFAULT_WFC_IMS_ENABLED_BOOL)
+
     /**
      * true / false when the IMS registration state could be read, or null ("unknown") when no
      * hidden `ITelephony` variant worked on this build (signature drift, missing method, ...).

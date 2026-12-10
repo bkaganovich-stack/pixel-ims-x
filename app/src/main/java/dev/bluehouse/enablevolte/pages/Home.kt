@@ -241,6 +241,10 @@ fun Home(
                             preferWifiCallingByDefault = saved?.preferWifiCallingByDefault ?: true,
                             ussdOverIms = saved?.ussdOverIms,
                             smsOverIms = saved?.smsOverIms,
+                            voLteProvisioned = saved?.voLteProvisioned,
+                            voLteProvisioningNotRequired = saved?.voLteProvisioningNotRequired,
+                            voLteWhileRoaming = saved?.voLteWhileRoaming,
+                            voWifiOnByDefault = saved?.voWifiOnByDefault,
                         )
                     }
                 repo.saveSlotSettings(slot, current, sim.identity)

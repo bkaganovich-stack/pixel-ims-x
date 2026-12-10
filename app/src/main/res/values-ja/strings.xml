@@ -205,4 +205,11 @@
   <string name="notification_channel_name">自動適用サービス</string>
   <string name="notification_channel_description">再起動後に保存済みの IMS 設定を適用します</string>
   <string name="notification_applying_settings">IMS 設定を適用しています…</string>
+    <string name="advanced_volte">VoLTE の詳細設定</string>
+    <string name="volte_provisioned">VoLTE をプロビジョニング済みとして扱う</string>
+    <string name="volte_provisioning_not_required">VoLTE のプロビジョニング確認を省略</string>
+    <string name="volte_provisioning_hint">有効にしても VoLTE が使えないままのキャリア向けです。それ以外ではオフのままにしてください。</string>
+    <string name="volte_while_roaming">ローミング中の VoLTE</string>
+    <string name="vowifi_on_by_default">Wi-Fi 通話をデフォルトでオン</string>
+    <string name="vowifi_on_by_default_hint">デフォルト値のみを変更します。SIM 設定で Wi-Fi 通話をオンまたはオフにしている場合は、その選択が優先されます。</string>
 </resources>

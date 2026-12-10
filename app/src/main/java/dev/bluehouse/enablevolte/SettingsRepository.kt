@@ -261,6 +261,10 @@ class SettingsRepository(private val context: Context) {
             putBoolean(slotKey(slotIndex, "prefer_wfc_default"), settings.preferWifiCallingByDefault)
             putInt(slotKey(slotIndex, "ussd_over_ims"), triState(settings.ussdOverIms))
             putInt(slotKey(slotIndex, "sms_over_ims"), triState(settings.smsOverIms))
+            putInt(slotKey(slotIndex, "volte_provisioned"), triState(settings.voLteProvisioned))
+            putInt(slotKey(slotIndex, "volte_provisioning_not_required"), triState(settings.voLteProvisioningNotRequired))
+            putInt(slotKey(slotIndex, "volte_while_roaming"), triState(settings.voLteWhileRoaming))
+            putInt(slotKey(slotIndex, "vowifi_on_by_default"), triState(settings.voWifiOnByDefault))
             apply()
         }
     }
@@ -294,6 +298,10 @@ class SettingsRepository(private val context: Context) {
             preferWifiCallingByDefault = prefs.getBoolean(slotKey(slotIndex, "prefer_wfc_default"), true),
             ussdOverIms = triState(prefs.getInt(slotKey(slotIndex, "ussd_over_ims"), -1)),
             smsOverIms = triState(prefs.getInt(slotKey(slotIndex, "sms_over_ims"), -1)),
+            voLteProvisioned = triState(prefs.getInt(slotKey(slotIndex, "volte_provisioned"), -1)),
+            voLteProvisioningNotRequired = triState(prefs.getInt(slotKey(slotIndex, "volte_provisioning_not_required"), -1)),
+            voLteWhileRoaming = triState(prefs.getInt(slotKey(slotIndex, "volte_while_roaming"), -1)),
+            voWifiOnByDefault = triState(prefs.getInt(slotKey(slotIndex, "vowifi_on_by_default"), -1)),
         )
     }
 
@@ -359,6 +367,10 @@ fun settingsToJson(
         obj.put("preferWifiCallingByDefault", settings.preferWifiCallingByDefault)
         obj.put("ussdOverIms", settings.ussdOverIms ?: JSONObject.NULL)
         obj.put("smsOverIms", settings.smsOverIms ?: JSONObject.NULL)
+        obj.put("voLteProvisioned", settings.voLteProvisioned ?: JSONObject.NULL)
+        obj.put("voLteProvisioningNotRequired", settings.voLteProvisioningNotRequired ?: JSONObject.NULL)
+        obj.put("voLteWhileRoaming", settings.voLteWhileRoaming ?: JSONObject.NULL)
+        obj.put("voWifiOnByDefault", settings.voWifiOnByDefault ?: JSONObject.NULL)
         array.put(obj)
     }
     root.put("slots", array)
@@ -410,6 +422,11 @@ fun parseSettingsJson(json: String): List<Pair<Int, SubscriptionSettings>> {
                 preferWifiCallingByDefault = obj.optBoolean("preferWifiCallingByDefault", true),
                 ussdOverIms = obj.optTriState("ussdOverIms"),
                 smsOverIms = obj.optTriState("smsOverIms"),
+                // Files exported by <= 2.3.x have none of these: all stay null (not managed).
+                voLteProvisioned = obj.optTriState("voLteProvisioned"),
+                voLteProvisioningNotRequired = obj.optTriState("voLteProvisioningNotRequired"),
+                voLteWhileRoaming = obj.optTriState("voLteWhileRoaming"),
+                voWifiOnByDefault = obj.optTriState("voWifiOnByDefault"),
             )
     }
 }
@@ -458,6 +475,21 @@ data class SubscriptionSettings(
      * managed, the carrier's ImsSms keys stay. May have no effect with Shannon IMS.
      */
     val smsOverIms: Boolean? = null,
+    /**
+     * Item 2 ("Advanced VoLTE"): four carrier config keys, each null = not managed (the
+     * carrier's value stays) until the user taps its switch. See [buildImsExtras].
+     * KEY_CARRIER_VOLTE_PROVISIONED_BOOL.
+     */
+    val voLteProvisioned: Boolean? = null,
+    /** True writes KEY_CARRIER_VOLTE_PROVISIONING_REQUIRED_BOOL = false. */
+    val voLteProvisioningNotRequired: Boolean? = null,
+    /** ImsVoice.KEY_CARRIER_VOLTE_ROAMING_AVAILABLE_BOOL, Android 13+. */
+    val voLteWhileRoaming: Boolean? = null,
+    /**
+     * KEY_CARRIER_DEFAULT_WFC_IMS_ENABLED_BOOL, Android 11+, written only with VoWiFi on.
+     * Only the default: a Wi-Fi calling choice made in the SIM settings wins.
+     */
+    val voWifiOnByDefault: Boolean? = null,
 )
 
 /** A SIM's VoIMS opt-in and "4G calling" values as found before we changed them; -1 = unset. */

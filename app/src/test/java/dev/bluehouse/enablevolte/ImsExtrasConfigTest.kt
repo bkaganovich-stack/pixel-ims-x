@@ -6,8 +6,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private const val SDK_S = 31
+private const val SDK_P = 28
+private const val SDK_Q = 29
 private const val SDK_R = 30
+private const val SDK_S = 31
+private const val SDK_T = 33
+private const val SDK_36 = 36
+
+private const val VOLTE_PROVISIONED = "carrier_volte_provisioned_bool"
+private const val VOLTE_PROVISIONING_REQUIRED = "carrier_volte_provisioning_required_bool"
+private const val VOLTE_ROAMING = "imsvoice.carrier_volte_roaming_available_bool"
+private const val WFC_ENABLED_DEFAULT = "carrier_default_wfc_ims_enabled_bool"
+private val ADVANCED_VOLTE_KEYS = setOf(VOLTE_PROVISIONED, VOLTE_PROVISIONING_REQUIRED, VOLTE_ROAMING, WFC_ENABLED_DEFAULT)
 
 private const val WFC_MODE = "carrier_default_wfc_ims_mode_int"
 private const val WFC_ROAMING_MODE = "carrier_default_wfc_ims_roaming_mode_int"
@@ -157,6 +167,47 @@ class ImsExtrasConfigTest {
     fun smsNotWrittenBeforeAndroid12() {
         val extras = buildImsExtras(baseSettings().copy(smsOverIms = true), SDK_R)
         assertTrue(extras.keys.none { it.startsWith("imssms.") })
+    }
+
+    // ── Item 2: Advanced VoLTE ───────────────────────────────────────────────
+
+    @Test
+    fun advancedVoLteUnmanagedWritesNothing() {
+        for (sdk in listOf(SDK_P, SDK_R, SDK_S, SDK_T, SDK_36)) {
+            val extras = buildImsExtras(baseSettings().copy(voWiFiEnabled = true), sdk)
+            assertTrue(extras.keys.intersect(ADVANCED_VOLTE_KEYS).isEmpty())
+        }
+    }
+
+    @Test
+    fun provisionedWritesItsValue() {
+        assertEquals(true, buildImsExtras(baseSettings().copy(voLteProvisioned = true), SDK_P)[VOLTE_PROVISIONED])
+        assertEquals(false, buildImsExtras(baseSettings().copy(voLteProvisioned = false), SDK_P)[VOLTE_PROVISIONED])
+    }
+
+    @Test
+    fun provisioningNotRequiredIsInverted() {
+        assertEquals(false, buildImsExtras(baseSettings().copy(voLteProvisioningNotRequired = true), SDK_P)[VOLTE_PROVISIONING_REQUIRED])
+        assertEquals(true, buildImsExtras(baseSettings().copy(voLteProvisioningNotRequired = false), SDK_P)[VOLTE_PROVISIONING_REQUIRED])
+    }
+
+    @Test
+    fun volteWhileRoamingOnlyFromAndroid13() {
+        assertFalse(VOLTE_ROAMING in buildImsExtras(baseSettings().copy(voLteWhileRoaming = true), SDK_S))
+        assertEquals(true, buildImsExtras(baseSettings().copy(voLteWhileRoaming = true), SDK_T)[VOLTE_ROAMING])
+        assertEquals(false, buildImsExtras(baseSettings().copy(voLteWhileRoaming = false), SDK_36)[VOLTE_ROAMING])
+    }
+
+    @Test
+    fun vowifiOnByDefaultOnlyFromAndroid11AndWithVoWifi() {
+        val on = baseSettings().copy(voWifiOnByDefault = true)
+        assertFalse(WFC_ENABLED_DEFAULT in buildImsExtras(on.copy(voWiFiEnabled = true), SDK_Q))
+        assertFalse(WFC_ENABLED_DEFAULT in buildImsExtras(on.copy(voWiFiEnabled = false), SDK_36))
+        assertEquals(true, buildImsExtras(on.copy(voWiFiEnabled = true), SDK_R)[WFC_ENABLED_DEFAULT])
+        assertEquals(
+            false,
+            buildImsExtras(baseSettings().copy(voWiFiEnabled = true, voWifiOnByDefault = false), SDK_36)[WFC_ENABLED_DEFAULT],
+        )
     }
 
     // ── Matching against the live config ─────────────────────────────────────

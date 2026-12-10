@@ -212,4 +212,11 @@
     <string name="appearance">Оформление</string>
     <string name="use_system_colors">Системные цвета</string>
     <string name="use_system_colors_hint">Цвета из обоев (Material You). Если выключено, используется собственная монохромная палитра приложения.</string>
+    <string name="advanced_volte">Дополнительно для VoLTE</string>
+    <string name="volte_provisioned">Считать VoLTE активированным оператором</string>
+    <string name="volte_provisioning_not_required">Пропускать проверку активации VoLTE</string>
+    <string name="volte_provisioning_hint">Только для операторов, у которых VoLTE остаётся недоступным после включения. В остальных случаях не включайте.</string>
+    <string name="volte_while_roaming">VoLTE в роуминге</string>
+    <string name="vowifi_on_by_default">Звонки по Wi-Fi включены по умолчанию</string>
+    <string name="vowifi_on_by_default_hint">Меняется только значение по умолчанию: если вы уже включили или выключили звонки по Wi-Fi в настройках SIM, ваш выбор сохранится.</string>
 </resources>

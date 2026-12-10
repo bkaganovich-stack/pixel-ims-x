@@ -180,8 +180,20 @@ class SettingsConfigGoldenTest {
             for (ussd in choices) {
                 for (sms in choices) {
                     for (sdk in 28..36) {
-                        val keys = buildSettingsConfig(base.copy(ussdOverIms = ussd, smsOverIms = sms), sdk).keys
-                        keys.forEach { assertFalse("$it (sdk $sdk)", looksLikeEmergencyKey(it)) }
+                        for (advanced in choices) {
+                            val settings =
+                                base.copy(
+                                    ussdOverIms = ussd,
+                                    smsOverIms = sms,
+                                    voLteProvisioned = advanced,
+                                    voLteProvisioningNotRequired = advanced,
+                                    voLteWhileRoaming = advanced,
+                                    voWifiOnByDefault = advanced,
+                                )
+                            buildSettingsConfig(settings, sdk).keys.forEach {
+                                assertFalse("$it (sdk $sdk)", looksLikeEmergencyKey(it))
+                            }
+                        }
                     }
                 }
             }
