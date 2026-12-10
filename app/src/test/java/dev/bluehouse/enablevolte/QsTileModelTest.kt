@@ -35,8 +35,8 @@ class QsTileModelTest {
     }
 
     @Test
-    fun restartingLooksUnregistered() {
-        assertEquals(QsTileView(Tile.STATE_INACTIVE, QsTileIcon.OFF, QsTileText.RESTARTING), tileView(QsTileStatus.Restarting))
+    fun restartingIsNotShownAsUnregistered() {
+        assertEquals(QsTileView(Tile.STATE_INACTIVE, QsTileIcon.UNKNOWN, QsTileText.RESTARTING), tileView(QsTileStatus.Restarting))
     }
 
     @Test
@@ -107,6 +107,27 @@ class QsTileModelTest {
         assertEquals(
             QsTileStatus.Unknown,
             afterRestartPoll(registered = null, msSinceReset = IMS_TILE_RESTART_WAIT_MS, sawUnregistered = false),
+        )
+    }
+
+    @Test
+    fun imsTileWithoutRestartShowsWhatItReads() {
+        assertEquals(QsTileStatus.Settled(true), imsTileStatus(true, null, false, now = 100))
+        assertEquals(QsTileStatus.Unknown, imsTileStatus(null, null, false, now = 100))
+    }
+
+    @Test
+    fun imsTileRestartingUntilBackOrTimeout() {
+        assertEquals(QsTileStatus.Restarting, imsTileStatus(false, restartStartedAt = 0, sawUnregistered = true, now = 3_000))
+        assertEquals(QsTileStatus.Settled(true), imsTileStatus(true, restartStartedAt = 0, sawUnregistered = true, now = 3_000))
+    }
+
+    @Test
+    fun aRestartReadLongAfterwardsNeverSticks() {
+        // The process was frozen for minutes: the first read ends the restart.
+        assertEquals(
+            QsTileStatus.Settled(false),
+            imsTileStatus(false, restartStartedAt = 0, sawUnregistered = false, now = 600_000),
         )
     }
 }

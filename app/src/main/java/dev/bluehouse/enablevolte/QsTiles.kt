@@ -1,9 +1,14 @@
 package dev.bluehouse.enablevolte
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.SystemClock
 import android.service.quicksettings.TileService
 import android.util.Log
 import androidx.annotation.DrawableRes
@@ -12,7 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -21,17 +25,52 @@ private const val TILES_TAG = "QsTiles"
 
 /**
  * State the tiles share across service instances. SystemUI binds and unbinds a tile service
- * as the shade opens and closes, so a write or an IMS restart started by a tap outlives the
- * service that started it; it runs in [scope] and records its progress here.
+ * as the shade opens and closes, and once it is closed Android freezes the app's process, so
+ * nothing here waits on a timer: progress is kept as timestamps and judged when a tile is
+ * read, and later refreshes are asked for through [AlarmManager] ([TileRefreshReceiver]).
  */
 object QsTiles {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** VoLTE tile: slot → value being written. */
-    val applying = ConcurrentHashMap<Int, Boolean>()
+    /** VoLTE tile: a write of [target] started at [since] (elapsed time). */
+    data class Write(
+        val target: Boolean,
+        val since: Long,
+    )
 
-    /** IMS tile: slots with a restart in progress. */
-    val restarting = ConcurrentHashMap.newKeySet<Int>()
+    /** VoLTE tile: slot → write in flight. */
+    val applying = ConcurrentHashMap<Int, Write>()
+
+    /** IMS tile: a restart requested at [since] (elapsed time). */
+    class Restart(
+        val since: Long,
+    ) {
+        @Volatile
+        var sawUnregistered = false
+    }
+
+    /** IMS tile: slot → restart in progress. */
+    val restarts = ConcurrentHashMap<Int, Restart>()
+
+    /** The write in flight for [slot], unless it is older than [VOLTE_TILE_APPLY_MAX_MS]. */
+    fun pendingWrite(slot: Int): Write? {
+        val w = applying[slot] ?: return null
+        if (SystemClock.elapsedRealtime() - w.since < VOLTE_TILE_APPLY_MAX_MS) return w
+        applying.remove(slot, w)
+        return null
+    }
+
+    /** IMS tile status for [slot] given what was just read; ends a finished restart. */
+    fun imsStatus(
+        slot: Int,
+        registered: Boolean?,
+    ): QsTileStatus {
+        val restart = restarts[slot]
+        if (restart != null && registered == false) restart.sawUnregistered = true
+        val status = imsTileStatus(registered, restart?.since, restart?.sawUnregistered == true, SystemClock.elapsedRealtime())
+        if (restart != null && status != QsTileStatus.Restarting) restarts.remove(slot, restart)
+        return status
+    }
 
     private val components =
         listOf(
@@ -57,16 +96,40 @@ object QsTiles {
      * gone before the second one.
      */
     fun requestRefreshNowAndLater(context: Context) {
-        val app = context.applicationContext
-        requestRefresh(app)
-        scope.launch {
-            delay(IMS_SETTLE_MS)
-            requestRefresh(app)
-        }
+        requestRefresh(context)
+        refreshLater(context, IMS_SETTLE_MS)
     }
 
     /** How long IMS usually takes to register again after a config change or a reset. */
-    private const val IMS_SETTLE_MS = 30_000L
+    const val IMS_SETTLE_MS = 35_000L
+
+    /**
+     * Asks for [requestRefresh] in about [delayMs] through [AlarmManager], which works while
+     * the app's process is frozen or gone. Inexact and not waking the phone: it fires at the
+     * latest when the screen comes on, before the shade can be seen.
+     */
+    fun refreshLater(
+        context: Context,
+        delayMs: Long,
+    ) {
+        val app = context.applicationContext
+        val alarms = app.getSystemService(AlarmManager::class.java) ?: return
+        val intent =
+            PendingIntent.getBroadcast(
+                app,
+                // One pending alarm per delay; a newer request replaces an older one.
+                delayMs.toInt(),
+                Intent(app, TileRefreshReceiver::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        try {
+            alarms.setWindow(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + delayMs, REFRESH_WINDOW_MS, intent)
+        } catch (e: Exception) {
+            Log.w(TILES_TAG, "cannot schedule a tile refresh", e)
+        }
+    }
+
+    private const val REFRESH_WINDOW_MS = 5_000L
 
     fun requestRefresh(
         context: Context,
@@ -78,6 +141,16 @@ object QsTiles {
             // Tile not added, or SystemUI refused: it reads its state the next time it is bound.
             Log.d(TILES_TAG, "requestListeningState ${cls.simpleName}: ${e.message}")
         }
+    }
+}
+
+/** Fired by [QsTiles.refreshLater]: lets the tiles read their state again. */
+class TileRefreshReceiver : BroadcastReceiver() {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
+        QsTiles.requestRefresh(context)
     }
 }
 

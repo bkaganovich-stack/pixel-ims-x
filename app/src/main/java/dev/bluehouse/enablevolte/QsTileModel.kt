@@ -62,7 +62,8 @@ fun tileView(status: QsTileStatus): QsTileView =
         is QsTileStatus.Applying -> settled(status.target, QsTileText.APPLYING)
         is QsTileStatus.Failed -> settled(status.current, QsTileText.FAILED)
         is QsTileStatus.NeedsApp -> settled(status.current, QsTileText.OPEN_APP)
-        QsTileStatus.Restarting -> QsTileView(Tile.STATE_INACTIVE, QsTileIcon.OFF, QsTileText.RESTARTING)
+        // "?" rather than the "not registered" icon: a restart is not a failure.
+        QsTileStatus.Restarting -> QsTileView(Tile.STATE_INACTIVE, QsTileIcon.UNKNOWN, QsTileText.RESTARTING)
     }
 
 private fun settled(
@@ -145,3 +146,26 @@ fun afterRestartPoll(
         msSinceReset >= IMS_TILE_RESTART_WAIT_MS -> registered?.let { QsTileStatus.Settled(it) } ?: QsTileStatus.Unknown
         else -> null
     }
+
+/**
+ * IMS tile status from what it reads now. [restartStartedAt] (elapsed time of the tap that
+ * restarted IMS, or null) is kept in memory, not waited on: the app's process is frozen once
+ * the shade closes, so nothing may depend on a timer in it. However late the tile is read,
+ * "Restarting" ends [IMS_TILE_RESTART_WAIT_MS] after the tap.
+ */
+fun imsTileStatus(
+    registered: Boolean?,
+    restartStartedAt: Long?,
+    sawUnregistered: Boolean,
+    now: Long,
+): QsTileStatus {
+    if (restartStartedAt != null) {
+        val done = afterRestartPoll(registered, now - restartStartedAt, sawUnregistered)
+        if (done == null) return QsTileStatus.Restarting
+        return done
+    }
+    return registered?.let { QsTileStatus.Settled(it) } ?: QsTileStatus.Unknown
+}
+
+/** How long "Applying…" may last before the VoLTE tile trusts what it reads again. */
+const val VOLTE_TILE_APPLY_MAX_MS = 30_000L

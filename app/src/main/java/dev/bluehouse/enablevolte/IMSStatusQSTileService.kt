@@ -7,7 +7,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
 class SIM1IMSStatusQSTileService :
@@ -26,13 +25,10 @@ class SIM2IMSStatusQSTileService :
         R.drawable.ic_qs_ims_sim2_unknown,
     )
 
-/** The reset waits in the broker queue and behind the reset gate; this bounds the wait. */
-private const val RESET_TIMEOUT_S = 60L
-
 /**
  * Shows whether IMS is registered for one SIM and reads it again every [IMS_TILE_POLL_MS]
  * while the shade is open. A tap restarts IMS: the tile shows "Restarting…" until
- * registration is back or [IMS_TILE_RESTART_WAIT_MS] has passed.
+ * registration is back or [IMS_TILE_RESTART_WAIT_MS] has passed since the tap.
  */
 open class IMSStatusQSTileService(
     simSlotIndex: Int,
@@ -51,9 +47,8 @@ open class IMSStatusQSTileService(
         }
 
     override fun readStatus(): QsTileStatus {
-        if (simSlotIndex in QsTiles.restarting) return QsTileStatus.Restarting
-        val moder = resolveModer() ?: return QsTileStatus.Unknown
-        return readRegistered(moder)?.let { QsTileStatus.Settled(it) } ?: QsTileStatus.Unknown
+        val moder = resolveModer()
+        return QsTiles.imsStatus(simSlotIndex, moder?.let { readRegistered(it) })
     }
 
     override suspend fun whileListening() {
@@ -62,9 +57,10 @@ open class IMSStatusQSTileService(
         while (coroutineContext.isActive) {
             val status =
                 withContext(Dispatchers.IO) {
-                    if (simSlotIndex in QsTiles.restarting) return@withContext QsTileStatus.Restarting
-                    val m = moder ?: resolveModer().also { moder = it } ?: return@withContext QsTileStatus.Unknown
-                    readRegistered(m)?.let { QsTileStatus.Settled(it) } ?: QsTileStatus.Unknown.also { moder = null }
+                    val m = moder ?: resolveModer().also { moder = it }
+                    val registered = m?.let { readRegistered(it) }
+                    if (registered == null) moder = null
+                    QsTiles.imsStatus(simSlotIndex, registered)
                 }
             render(status)
             delay(IMS_TILE_POLL_MS)
@@ -72,34 +68,20 @@ open class IMSStatusQSTileService(
     }
 
     override fun onTap() {
-        if (!QsTiles.restarting.add(simSlotIndex)) return
+        if (QsTiles.restarts.putIfAbsent(simSlotIndex, QsTiles.Restart(SystemClock.elapsedRealtime())) != null) return
         render(QsTileStatus.Restarting)
-        val app = applicationContext
+        // Shade closed: the process is frozen and the polling loop gone; these let the tile
+        // read the result anyway, once IMS has had time to come back and once it must have.
+        QsTiles.refreshLater(applicationContext, IMS_TILE_MIN_RESTART_MS * 2)
+        QsTiles.refreshLater(applicationContext, IMS_TILE_RESTART_WAIT_MS + IMS_TILE_POLL_MS)
         QsTiles.scope.launch {
             try {
-                val moder = resolveModer() ?: return@launch
-                moder.restartIMSRegistration().get(RESET_TIMEOUT_S, TimeUnit.SECONDS)
-                val resetAt = SystemClock.elapsedRealtime()
-                var sawUnregistered = false
-                while (true) {
-                    val registered = readRegistered(moder)
-                    if (registered == false) sawUnregistered = true
-                    val done = afterRestartPoll(registered, SystemClock.elapsedRealtime() - resetAt, sawUnregistered)
-                    if (done != null) {
-                        Log.i(tag, "IMS restart: $done")
-                        break
-                    }
-                    delay(IMS_TILE_POLL_MS)
-                }
+                // Queued on the broker thread behind the reset gate; not waited on.
+                val moder = resolveModer()
+                if (moder != null) moder.restartIMSRegistration() else QsTiles.restarts.remove(simSlotIndex)
             } catch (e: Exception) {
                 Log.w(tag, "IMS restart", e)
-            } finally {
-                QsTiles.restarting.remove(simSlotIndex)
-            }
-            // While the shade is open the polling loop picks the result up; otherwise ask
-            // SystemUI to let the tile read it, so the closed tile does not keep "Restarting…".
-            withContext(Dispatchers.Main) {
-                if (listening == null) QsTiles.requestRefresh(app, this@IMSStatusQSTileService.javaClass)
+                QsTiles.restarts.remove(simSlotIndex)
             }
         }
     }

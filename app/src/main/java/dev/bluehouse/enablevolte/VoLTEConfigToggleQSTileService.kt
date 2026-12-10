@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte
 
+import android.os.SystemClock
 import android.telephony.CarrierConfigManager
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
@@ -49,13 +50,13 @@ open class VoLTEConfigToggleQSTileService(
 
     override fun readStatus(): QsTileStatus {
         // A write in flight: the old value may still be read back; show where it is going.
-        QsTiles.applying[simSlotIndex]?.let { return QsTileStatus.Applying(it) }
+        QsTiles.pendingWrite(simSlotIndex)?.let { return QsTileStatus.Applying(it.target) }
         val moder = resolveModer() ?: return QsTileStatus.Unknown
         return readVoLte(moder)?.let { QsTileStatus.Settled(it) } ?: QsTileStatus.Unknown
     }
 
     override fun onTap() {
-        if (QsTiles.applying.containsKey(simSlotIndex)) return
+        if (QsTiles.pendingWrite(simSlotIndex) != null) return
         val app = applicationContext
         QsTiles.scope.launch {
             val moder = resolveModer()
@@ -80,7 +81,8 @@ open class VoLTEConfigToggleQSTileService(
                 return@launch
             }
             val target = !before
-            if (QsTiles.applying.putIfAbsent(simSlotIndex, target) != null) return@launch
+            val write = QsTiles.Write(target, SystemClock.elapsedRealtime())
+            if (QsTiles.applying.putIfAbsent(simSlotIndex, write) != null) return@launch
             try {
                 show(QsTileStatus.Applying(target))
                 val result =
@@ -102,11 +104,12 @@ open class VoLTEConfigToggleQSTileService(
                     // before a delayed restart fires. Quick repeated taps are spaced out by
                     // the reset gate in SubscriptionModer.resetImsNow.
                     moder.restartIMSRegistration()
+                    QsTiles.refreshLater(applicationContext, QsTiles.IMS_SETTLE_MS)
                 }
                 Log.i(tag, "VoLTE $before -> $target: ok=${result.ok} saved=$save")
                 show(afterWrite(target, result.ok, readVoLte(moder), before))
             } finally {
-                QsTiles.applying.remove(simSlotIndex)
+                QsTiles.applying.remove(simSlotIndex, write)
             }
         }
     }
