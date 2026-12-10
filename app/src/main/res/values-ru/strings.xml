@@ -235,4 +235,9 @@
         <item quantity="many">Ещё %d нажатий, чтобы показать дополнительные настройки</item>
         <item quantity="other">Ещё %d нажатия, чтобы показать дополнительные настройки</item>
     </plurals>
+    <string name="crash_report_header">Приложение неожиданно остановилось</string>
+    <string name="crash_report_text">Недавно Pixel IMS X завершился с ошибкой или перестал отвечать. Вы можете отправить отчёт разработчику: он поможет найти причину.</string>
+    <string name="crash_report_privacy">В отчёте версии приложения и Android, модель телефона, ошибка и конец журнала приложения. Номера телефонов, ICCID, IMSI и адреса электронной почты скрыты. Ничего не отправляется, пока вы сами не выберете приложение для отправки.</string>
+    <string name="crash_report_share">Поделиться отчётом</string>
+    <string name="crash_report_dismiss">Скрыть</string>
 </resources>

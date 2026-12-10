@@ -46,12 +46,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
 import dev.bluehouse.enablevolte.AdvancedTap
 import dev.bluehouse.enablevolte.AdvancedTapCounter
+import dev.bluehouse.enablevolte.AppExit
 import dev.bluehouse.enablevolte.AutoApplyNotifier
 import dev.bluehouse.enablevolte.BindingDecision
 import dev.bluehouse.enablevolte.BootLog
 import dev.bluehouse.enablevolte.BuildConfig
 import dev.bluehouse.enablevolte.CarrierModer
 import dev.bluehouse.enablevolte.ConflictDetector
+import dev.bluehouse.enablevolte.CrashReports
 import dev.bluehouse.enablevolte.R
 import dev.bluehouse.enablevolte.SettingsRepository
 import dev.bluehouse.enablevolte.ShizukuStatus
@@ -63,6 +65,7 @@ import dev.bluehouse.enablevolte.components.ClickablePropertyView
 import dev.bluehouse.enablevolte.components.HeaderText
 import dev.bluehouse.enablevolte.components.OnLifecycleEvent
 import dev.bluehouse.enablevolte.components.StringPropertyView
+import dev.bluehouse.enablevolte.exitReasonName
 import dev.bluehouse.enablevolte.getLatestAppVersion
 import dev.bluehouse.enablevolte.migration.LegacyMigration
 import dev.bluehouse.enablevolte.parseReleaseTag
@@ -102,6 +105,12 @@ fun Home(
     // Not saveable: the boot log can be large and is cheap to re-read (upstream #489).
     // Read on the IO dispatcher; the first ON_RESUME fills it in.
     var bootLogText by remember { mutableStateOf("") }
+
+    // Crashes and ANRs since the card was last dismissed (Android 11+; item 4).
+    var crashExits by remember { mutableStateOf(listOf<AppExit>()) }
+    LaunchedEffect(Unit) {
+        crashExits = withContext(Dispatchers.IO) { CrashReports.pending(context) }
+    }
 
     fun reloadBootLog() {
         scope.launch { bootLogText = withContext(Dispatchers.IO) { BootLog.readNewestFirst(context) } }
@@ -406,6 +415,45 @@ fun Home(
     }
 
     Column(modifier = Modifier.padding(Dp(16f)).verticalScroll(scrollState)) {
+        if (crashExits.isNotEmpty()) {
+            HeaderText(text = stringResource(R.string.crash_report_header))
+            Text(
+                text = stringResource(R.string.crash_report_text),
+                fontSize = 14.sp,
+            )
+            for (exit in crashExits) {
+                Text(
+                    text = "${CrashReports.formatTime(exit.timestamp)}  ${exitReasonName(exit.reason)}",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.crash_report_privacy),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = {
+                    val exits = crashExits
+                    scope.launch {
+                        val intent = withContext(Dispatchers.IO) { CrashReports.shareIntent(context, exits) }
+                        context.startActivity(intent)
+                    }
+                }) {
+                    Text(stringResource(R.string.crash_report_share))
+                }
+                TextButton(onClick = {
+                    val exits = crashExits
+                    crashExits = emptyList()
+                    scope.launch(Dispatchers.IO) { CrashReports.dismiss(context, exits) }
+                }) {
+                    Text(stringResource(R.string.crash_report_dismiss))
+                }
+            }
+        }
         if (legacy != LegacyMigration.Legacy.NONE || migrationMessage != null) {
             HeaderText(text = stringResource(R.string.legacy_header))
             if (legacy != LegacyMigration.Legacy.NONE) {
@@ -634,6 +682,17 @@ fun Home(
                 }
             }) {
                 Text(stringResource(R.string.boot_log_clear))
+            }
+        }
+        if (BuildConfig.DEBUG) {
+            // Debug builds only: make a crash or an ANR to check the crash report card.
+            Row(modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { throw IllegalStateException("Test crash from the debug button") }) {
+                    Text("Crash (debug)")
+                }
+                TextButton(onClick = { Thread.sleep(15_000) }) {
+                    Text("ANR (debug)")
+                }
             }
         }
         // Wrapped rather than scrolled sideways: the message is the part that matters, and

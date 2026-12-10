@@ -225,4 +225,9 @@
     <plurals name="advanced_taps_left">
         <item quantity="other">再点按 %d 次即可显示高级设置</item>
     </plurals>
+    <string name="crash_report_header">应用意外停止</string>
+    <string name="crash_report_text">Pixel IMS X 最近崩溃或停止响应。您可以将报告分享给开发者，这有助于找到原因。</string>
+    <string name="crash_report_privacy">报告包含应用和 Android 版本、手机型号、错误信息以及应用日志的末尾部分。电话号码、ICCID、IMSI 和电子邮件地址已隐去。在您选择用于发送的应用之前，不会发送任何内容。</string>
+    <string name="crash_report_share">分享报告</string>
+    <string name="crash_report_dismiss">关闭</string>
 </resources>

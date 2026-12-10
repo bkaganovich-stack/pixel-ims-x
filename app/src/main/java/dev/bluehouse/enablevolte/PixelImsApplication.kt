@@ -35,6 +35,8 @@ class PixelImsApplication : Application() {
         // app's process, where this class may be loaded too. Do nothing there.
         if (packageName != BuildConfig.APPLICATION_ID) return
 
+        recordUncaughtCrashes()
+
         // Needed before any telephony call, and this process may be started by
         // ShizukuProvider with no Activity ever created.
         HiddenApiAccess.ensure(this)
@@ -47,4 +49,30 @@ class PixelImsApplication : Application() {
             Log.w(APP_TAG, "Could not register Shizuku listener", e)
         }
     }
+
+    /**
+     * Writes an uncaught exception to the app log before the process dies. The system keeps
+     * no stack trace for a Java crash (only for an ANR), and the crash report (item 4) takes
+     * the end of this log.
+     */
+    private fun recordUncaughtCrashes() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            try {
+                BootLog.append(this, APP_TAG, "Uncaught exception in thread ${thread.name}: ${crashSummary(e)}")
+            } catch (_: Throwable) {
+                // Never stand between the crash and the system's handler.
+            }
+            previous?.uncaughtException(thread, e)
+        }
+    }
 }
+
+/** The exception, its causes and their first frames, short enough for the log. */
+internal fun crashSummary(e: Throwable, framesPerCause: Int = 8, maxCauses: Int = 3): String =
+    generateSequence(e) { it.cause?.takeIf { cause -> cause !== it } }
+        .take(maxCauses)
+        .joinToString("\nCaused by: ") { t ->
+            "${t.javaClass.name}: ${t.message}" +
+                t.stackTrace.take(framesPerCause).joinToString("") { "\n  at $it" }
+        }
