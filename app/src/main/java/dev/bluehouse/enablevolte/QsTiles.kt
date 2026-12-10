@@ -55,9 +55,17 @@ object QsTiles {
     /** The write in flight for [slot], unless it is older than [VOLTE_TILE_APPLY_MAX_MS]. */
     fun pendingWrite(slot: Int): Write? {
         val w = applying[slot] ?: return null
-        if (SystemClock.elapsedRealtime() - w.since < VOLTE_TILE_APPLY_MAX_MS) return w
+        if (stillBusy(w.since, SystemClock.elapsedRealtime(), VOLTE_TILE_APPLY_MAX_MS)) return w
         applying.remove(slot, w)
         return null
+    }
+
+    /** Whether an IMS restart for [slot] is still in its [IMS_TILE_RESTART_WAIT_MS]. */
+    fun restartPending(slot: Int): Boolean {
+        val r = restarts[slot] ?: return false
+        if (stillBusy(r.since, SystemClock.elapsedRealtime(), IMS_TILE_RESTART_WAIT_MS)) return true
+        restarts.remove(slot, r)
+        return false
     }
 
     /** IMS tile status for [slot] given what was just read; ends a finished restart. */
@@ -169,10 +177,6 @@ abstract class SimTileService(
     /** Jobs that belong to one listening period; cancelled when the shade closes. */
     protected var listening: CoroutineScope? = null
 
-    /** What the tile shows now; read by [onClick] to decide whether a tap does anything. */
-    @Volatile
-    protected var shown: QsTileStatus = QsTileStatus.Unknown
-
     init {
         // Normally already done by PixelImsApplication; a no-op then.
         HiddenApiAccess.ensure()
@@ -232,7 +236,6 @@ abstract class SimTileService(
 
     /** Draws [status]. Main thread only. */
     protected fun render(status: QsTileStatus) {
-        shown = status
         val tile = qsTile ?: return
         val view = tileView(status)
         tile.state = view.state
@@ -272,7 +275,9 @@ abstract class SimTileService(
 
     override fun onClick() {
         super.onClick()
-        if (!acceptsTap(shown)) return
+        // Judged from the shared state and the clock, never from what the tile shows: a
+        // stale "Restarting…" or "Applying…" must not swallow taps.
+        if (busy()) return
         if (isLocked) {
             unlockAndRun { onTap() }
         } else {
@@ -280,6 +285,9 @@ abstract class SimTileService(
         }
     }
 
-    /** A tap the current status accepts. Main thread. */
+    /** Work a tap started for this slot is still running. */
+    protected abstract fun busy(): Boolean
+
+    /** A tap while not [busy]. Main thread. */
     protected abstract fun onTap()
 }

@@ -67,8 +67,11 @@ open class IMSStatusQSTileService(
         }
     }
 
+    override fun busy(): Boolean = QsTiles.restartPending(simSlotIndex)
+
     override fun onTap() {
-        if (QsTiles.restarts.putIfAbsent(simSlotIndex, QsTiles.Restart(SystemClock.elapsedRealtime())) != null) return
+        if (busy()) return
+        QsTiles.restarts[simSlotIndex] = QsTiles.Restart(SystemClock.elapsedRealtime())
         render(QsTileStatus.Restarting)
         // Shade closed: the process is frozen and the polling loop gone; these let the tile
         // read the result anyway, once IMS has had time to come back and once it must have.

@@ -40,13 +40,12 @@ class QsTileModelTest {
     }
 
     @Test
-    fun tapsAreIgnoredWhileBusy() {
-        assertTrue(acceptsTap(QsTileStatus.Settled(false)))
-        assertTrue(acceptsTap(QsTileStatus.Failed(true)))
-        assertTrue(acceptsTap(QsTileStatus.NeedsApp(true)))
-        assertFalse(acceptsTap(QsTileStatus.Applying(true)))
-        assertFalse(acceptsTap(QsTileStatus.Restarting))
-        assertTrue(acceptsTap(QsTileStatus.Unknown))
+    fun busyOnlyWhileTheWorkIsFresh() {
+        assertFalse(stillBusy(null, now = 1_000, maxMs = 30_000))
+        assertTrue(stillBusy(0, now = 29_999, maxMs = 30_000))
+        assertFalse(stillBusy(0, now = 30_000, maxMs = 30_000))
+        // Clock went back (reboot is not possible for elapsed time, but be safe).
+        assertFalse(stillBusy(5_000, now = 1_000, maxMs = 30_000))
     }
 
     @Test

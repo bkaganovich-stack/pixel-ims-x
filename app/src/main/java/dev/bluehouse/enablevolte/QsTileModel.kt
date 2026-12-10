@@ -76,14 +76,15 @@ private fun settled(
 )
 
 /**
- * Whether a tap on a tile in [status] may start anything. A tap while the first read is still
- * running ([QsTileStatus.Unknown]) counts: the tap reads the state again itself.
+ * Whether work a tap started at [since] (elapsed time) still blocks another tap. Judged by
+ * the clock, not by what the tile shows: a tile can keep showing "Restarting…" long after,
+ * and must then accept a tap again.
  */
-fun acceptsTap(status: QsTileStatus): Boolean =
-    when (status) {
-        QsTileStatus.Unknown, is QsTileStatus.Settled, is QsTileStatus.Failed, is QsTileStatus.NeedsApp -> true
-        is QsTileStatus.Applying, QsTileStatus.Restarting -> false
-    }
+fun stillBusy(
+    since: Long?,
+    now: Long,
+    maxMs: Long,
+): Boolean = since != null && now - since in 0 until maxMs
 
 /** What the VoLTE tile does with the app's saved settings for its card after a write. */
 enum class TileSave {

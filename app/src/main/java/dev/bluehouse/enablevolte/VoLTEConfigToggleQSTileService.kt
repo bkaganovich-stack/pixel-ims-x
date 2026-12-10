@@ -55,6 +55,8 @@ open class VoLTEConfigToggleQSTileService(
         return readVoLte(moder)?.let { QsTileStatus.Settled(it) } ?: QsTileStatus.Unknown
     }
 
+    override fun busy(): Boolean = QsTiles.pendingWrite(simSlotIndex) != null
+
     override fun onTap() {
         if (QsTiles.pendingWrite(simSlotIndex) != null) return
         val app = applicationContext
