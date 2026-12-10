@@ -82,7 +82,7 @@ const val CARRIER_NR_AVAILABILITY_SA = 2
 
 open class Moder {
     @Suppress("ktlint:standard:property-naming")
-    val KEY_IMS_USER_AGENT = "ims.ims_user_agent_string"
+    val KEY_IMS_USER_AGENT = KEY_IMS_USER_AGENT_STRING
 
     protected inline fun <reified T : IInterface> loadCachedInterface(noinline interfaceLoader: () -> T): T =
         InterfaceCache.cache.getOrLoad(T::class.java.name, interfaceLoader) as T
@@ -187,13 +187,6 @@ class CarrierModer(
             return res.getBoolean(volteConfigId)
         }
 }
-
-private fun nrAvailabilities(saEnabled: Boolean): IntArray =
-    if (saEnabled) {
-        intArrayOf(CARRIER_NR_AVAILABILITY_NSA, CARRIER_NR_AVAILABILITY_SA)
-    } else {
-        intArrayOf(CARRIER_NR_AVAILABILITY_NSA)
-    }
 
 class SubscriptionModer(
     private val context: Context,
@@ -483,52 +476,7 @@ class SubscriptionModer(
     fun applyAllSettings(settings: SubscriptionSettings): Future<BrokerResult> {
         Log.d(TAG, "applyAllSettings for subId=$subscriptionId")
         val bundle = Bundle()
-
-        bundle.putBoolean(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, settings.voLTEEnabled)
-        bundle.putBoolean(CarrierConfigManager.KEY_CARRIER_WFC_IMS_AVAILABLE_BOOL, settings.voWiFiEnabled)
-        bundle.putBoolean(CarrierConfigManager.KEY_CARRIER_DEFAULT_WFC_IMS_ROAMING_ENABLED_BOOL, settings.voWiFiEnabledWhileRoaming)
-        bundle.putBoolean(CarrierConfigManager.KEY_CARRIER_VT_AVAILABLE_BOOL, settings.vtEnabled)
-        bundle.putBoolean(CarrierConfigManager.KEY_CARRIER_WFC_SUPPORTS_WIFI_ONLY_BOOL, settings.supportWfcWifiOnly)
-        bundle.putBoolean(CarrierConfigManager.KEY_SHOW_WIFI_CALLING_ICON_IN_STATUS_BAR_BOOL, settings.showVoWifiIcon)
-        bundle.putBoolean(CarrierConfigManager.KEY_ALLOW_ADDING_APNS_BOOL, settings.allowAddingAPNs)
-        bundle.putBoolean(CarrierConfigManager.KEY_SUPPORT_SS_OVER_CDMA_BOOL, settings.ssOverCDMAEnabled)
-        bundle.putInt(CarrierConfigManager.KEY_WFC_SPN_FORMAT_IDX_INT, settings.wfcSpnFormatIndex)
-
-        if (settings.userAgent.isNotBlank()) {
-            bundle.putString(KEY_IMS_USER_AGENT, settings.userAgent)
-        }
-
-        putImsExtras(bundle, buildImsExtras(settings, Build.VERSION.SDK_INT))
-
-        if (Build.VERSION.SDK_INT >= VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            bundle.putBoolean(CarrierConfigManager.KEY_VONR_ENABLED_BOOL, settings.voNREnabled)
-            bundle.putBoolean(CarrierConfigManager.KEY_VONR_SETTING_VISIBILITY_BOOL, settings.voNREnabled)
-        }
-
-        if (Build.VERSION.SDK_INT >= VERSION_CODES.S) {
-            bundle.putIntArray(CarrierConfigManager.KEY_CARRIER_NR_AVAILABILITIES_INT_ARRAY, nrAvailabilities(settings.nrSAEnabled))
-        }
-
-        if (Build.VERSION.SDK_INT >= VERSION_CODES.TIRAMISU) {
-            bundle.putBoolean(CarrierConfigManager.KEY_CARRIER_CROSS_SIM_IMS_AVAILABLE_BOOL, settings.crossSIMEnabled)
-            bundle.putBoolean(CarrierConfigManager.KEY_ENABLE_CROSS_SIM_CALLING_ON_OPPORTUNISTIC_DATA_BOOL, settings.crossSIMEnabled)
-        }
-
-        if (Build.VERSION.SDK_INT >= VERSION_CODES.R) {
-            bundle.putBoolean(CarrierConfigManager.KEY_SHOW_IMS_REGISTRATION_STATUS_BOOL, settings.showIMSinSIMInfo)
-            bundle.putBoolean(CarrierConfigManager.KEY_EDITABLE_WFC_MODE_BOOL, settings.showVoWifiMode)
-            bundle.putBoolean(CarrierConfigManager.KEY_EDITABLE_WFC_ROAMING_MODE_BOOL, settings.showVoWifiRoamingMode)
-            bundle.putBoolean(CarrierConfigManager.KEY_ALWAYS_SHOW_DATA_RAT_ICON_BOOL, settings.alwaysDataRATIcon)
-            bundle.putBoolean(CarrierConfigManager.KEY_SHOW_4G_FOR_LTE_DATA_ICON_BOOL, settings.show4GForLteEnabled)
-            bundle.putBoolean(CarrierConfigManager.KEY_HIDE_LTE_PLUS_DATA_ICON_BOOL, settings.hideEnhancedDataIconEnabled)
-        }
-
-        if (Build.VERSION.SDK_INT >= VERSION_CODES.Q) {
-            bundle.putBoolean(CarrierConfigManager.KEY_CARRIER_SUPPORTS_SS_OVER_UT_BOOL, settings.ssOverUtEnabled)
-            bundle.putBoolean(CarrierConfigManager.KEY_EDITABLE_ENHANCED_4G_LTE_BOOL, settings.is4GPlusEnabled)
-            bundle.putBoolean(CarrierConfigManager.KEY_ENHANCED_4G_LTE_ON_BY_DEFAULT_BOOL, settings.is4GPlusEnabled)
-            bundle.putBoolean(CarrierConfigManager.KEY_HIDE_ENHANCED_4G_LTE_BOOL, !settings.is4GPlusEnabled)
-        }
+        putImsExtras(bundle, buildSettingsConfig(settings, Build.VERSION.SDK_INT))
 
         return submitWork {
             val wanted = bundle.toValueMap()
