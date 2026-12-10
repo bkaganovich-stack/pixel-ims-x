@@ -63,12 +63,6 @@ class BrokerInstrumentation : Instrumentation() {
                     },
                 )
 
-            // Second line of defence after SubscriptionModer: never write an emergency
-            // call setting, even if a future caller reaches the broker some other way.
-            findEmergencyKey(overrideValues.toNestedMap())?.let { key ->
-                throw IllegalStateException(emergencyRefusal(key))
-            }
-
             BootLog.append(context, TAG, "calling overrideConfig(subId=$subId, persistent=false), keys=${overrideValues.keySet().size}")
             configurationManager.overrideConfig(subId, overrideValues, false)
 

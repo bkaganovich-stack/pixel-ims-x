@@ -205,6 +205,4 @@
     <string name="notification_channel_name">自动应用服务</string>
     <string name="notification_channel_description">在设备重启后应用已保存的 IMS 设置</string>
     <string name="notification_applying_settings">正在应用 IMS 设置…</string>
-    <string name="emergency_key_read_only">本应用绝不更改紧急呼叫设置。</string>
-    <string name="emergency_safety_note">Pixel IMS X 绝不更改紧急呼叫设置。开启 VoLTE、WLAN 通话或 VoNR 可能会影响 Android 拨打紧急呼叫时使用的网络；这由 Android 根据运营商配置决定。如果在特殊网络环境下紧急呼叫对您很重要，请向运营商确认。</string>
 </resources>

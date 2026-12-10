@@ -212,6 +212,4 @@
     <string name="appearance">Appearance</string>
     <string name="use_system_colors">Use system colors</string>
     <string name="use_system_colors_hint">Follow the wallpaper colors (Material You). Off: the app\'s own monochrome palette.</string>
-    <string name="emergency_key_read_only">Emergency call settings are never changed by this app.</string>
-    <string name="emergency_safety_note">Pixel IMS X never changes emergency call settings. Turning on VoLTE, Wi-Fi calling or VoNR can affect which network Android uses for an emergency call; Android decides this from the carrier profile. If emergency calling matters to you in an unusual network situation, check it with your carrier.</string>
 </resources>

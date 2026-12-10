@@ -101,13 +101,3 @@ fun applyResultLines(
 /** The keys and values of a Bundle or PersistableBundle, for the pure functions above. */
 @Suppress("DEPRECATION")
 fun BaseBundle.toValueMap(): Map<String, Any?> = keySet().associateWith { get(it) }
-
-/** Like [toValueMap], with nested bundles turned into maps too, for [findEmergencyKey]. */
-@Suppress("DEPRECATION")
-fun BaseBundle.toNestedMap(): Map<String, Any?> =
-    keySet().associateWith { key ->
-        when (val value = get(key)) {
-            is BaseBundle -> value.toNestedMap()
-            else -> value
-        }
-    }
