@@ -47,6 +47,16 @@ object ConflictDetector {
     /** Config keys other tools stamp into the overrides they write. */
     private val MARKERS = mapOf("vvb2060_config_version" to "io.github.vvb2060.ims")
 
+    /** True if another tool's marker key is in this SIM's live config (see [MARKERS]). */
+    fun hasForeignOverrides(moder: SubscriptionModer): Boolean =
+        MARKERS.keys.any { key ->
+            try {
+                moder.getValue(key) != null
+            } catch (e: Throwable) {
+                false
+            }
+        }
+
     fun detect(
         context: Context,
         subscriptionIds: List<Int>,

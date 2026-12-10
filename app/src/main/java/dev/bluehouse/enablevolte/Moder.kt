@@ -233,10 +233,35 @@ class SubscriptionModer(
         repo.lastAppliedAt = System.currentTimeMillis()
         return try {
             writeConfigUnstamped(bundle).also {
-                if (it.ok) ImsResetTracker.noteConfigWrite(subscriptionId, SystemClock.elapsedRealtime())
+                if (it.ok) {
+                    ImsResetTracker.noteConfigWrite(subscriptionId, SystemClock.elapsedRealtime())
+                    noteSlotWrite(repo, cleared = bundle == null)
+                }
             }
         } finally {
             repo.lastAppliedAt = System.currentTimeMillis()
+        }
+    }
+
+    /**
+     * Records which card this slot's overrides now belong to (see [shouldClearLeftovers]).
+     * A clear forgets it. Best effort: an unreadable slot or ICCID leaves the record alone.
+     */
+    private fun noteSlotWrite(
+        repo: SettingsRepository,
+        cleared: Boolean,
+    ) {
+        try {
+            val slot = simSlotIndex
+            if (slot < 0) return
+            if (cleared) {
+                repo.noteSlotWrite(slot, null)
+                return
+            }
+            val identity = simIdentityOrNull() ?: return
+            repo.noteSlotWrite(slot, SlotWrite(identity, repo.currentBootId))
+        } catch (e: Throwable) {
+            Log.w(TAG, "could not record the slot write for subId $subscriptionId", e)
         }
     }
 

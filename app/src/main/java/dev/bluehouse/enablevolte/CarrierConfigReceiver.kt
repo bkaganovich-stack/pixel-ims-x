@@ -9,9 +9,10 @@ import android.util.Log
 private const val CARRIER_TAG = "PixelIMS:CarrierConfigReceiver"
 
 /**
- * Queues [AutoApplyWorker] when the phone process reloads the carrier config, which drops
- * every in-memory override: a SIM reload, airplane mode, "Reset mobile network settings",
- * or com.android.phone simply restarting.
+ * Queues [AutoApplyWorker] when the phone process reloads the carrier config: a SIM reload
+ * or swap, airplane mode, "Reset mobile network settings", or com.android.phone restarting.
+ * A phone process restart drops every in-memory override; a SIM swap does not (overrides are
+ * kept per slot), which is what [shouldClearLeftovers] is for.
  *
  * This lives apart from [BootReceiver] because it must be exported. CarrierConfigLoader
  * sends ACTION_CARRIER_CONFIG_CHANGED from the phone process (uid 1001), and a non-exported

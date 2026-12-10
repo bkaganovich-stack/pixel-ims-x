@@ -130,6 +130,7 @@ class AutoApplyWorker(
         for (sim in resolveSims(applicationContext, repo, subscriptions)) {
             val moder = SubscriptionModer(applicationContext, sim.subscriptionId)
             val slotIndex = sim.slot
+            if (sim.decision is BindingDecision.UnknownSim) clearLeftovers(sim, moder, repo)?.let { failures += it }
             val settings = settingsFor(sim, repo) ?: continue
 
             ensurePersistentVoLTE(moder, settings, repo, slotIndex)?.let { failures += it }
@@ -204,6 +205,37 @@ class AutoApplyWorker(
                 }
             }
         }
+    }
+
+    /**
+     * A card the app has no settings for sits in a slot that still holds what the app wrote
+     * for another card in this boot (a SIM or eSIM profile swapped without a reboot): clear
+     * those overrides, so the card runs on its carrier's config, and restart IMS.
+     * Returns a failure description, or null.
+     */
+    private suspend fun clearLeftovers(
+        sim: ResolvedSim,
+        moder: SubscriptionModer,
+        repo: SettingsRepository,
+    ): String? {
+        val slotIndex = sim.slot
+        val lastWrite = repo.lastSlotWrite(slotIndex) ?: return null
+        val otherTool = withContext(Dispatchers.IO) { ConflictDetector.hasForeignOverrides(moder) }
+        if (!shouldClearLeftovers(lastWrite, sim.identity, repo.currentBootId, otherTool)) {
+            if (otherTool && sim.identity != null && lastWrite.identity != sim.identity) {
+                BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: overrides of SIM ${shortIdentity(lastWrite.identity)} left on SIM ${shortIdentity(sim.identity)}, but another tool's overrides are there too: not clearing")
+            }
+            return null
+        }
+        BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: SIM ${shortIdentity(sim.identity)} found the overrides written for SIM ${shortIdentity(lastWrite.identity)}, clearing them")
+        val result = withContext(Dispatchers.IO) { moder.clearCarrierConfig().get() }
+        if (!result.ok) {
+            BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: clearing FAILED: ${result.error}")
+            return "slot $slotIndex clear: ${result.error}"
+        }
+        withContext(Dispatchers.IO) { moder.restartIMSRegistration().get() }
+        BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: overrides cleared, IMS restarted")
+        return null
     }
 
     /**
