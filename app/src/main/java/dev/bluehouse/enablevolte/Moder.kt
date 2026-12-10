@@ -363,18 +363,19 @@ class SubscriptionModer(
     private fun overrideConfig(bundle: Bundle?): Future<BrokerResult> =
         submitWork { writeConfigNow(bundle).also { toastIfFailed(it) } }
 
-    private fun publishBundle(fn: (Bundle) -> Unit) {
+    private fun publishBundle(fn: (Bundle) -> Unit): Future<BrokerResult> {
         val overrideBundle = Bundle()
         fn(overrideBundle)
-        this.overrideConfig(overrideBundle)
+        return this.overrideConfig(overrideBundle)
     }
 
+    /** Queues the write; the returned future says whether it took (the tiles wait on it). */
     fun updateCarrierConfig(
         key: String,
         value: Boolean,
-    ) {
+    ): Future<BrokerResult> {
         Log.d(TAG, "Setting $key to $value")
-        publishBundle { it.putBoolean(key, value) }
+        return publishBundle { it.putBoolean(key, value) }
     }
 
     fun updateCarrierConfig(
