@@ -21,6 +21,7 @@ class SettingsRepository(private val context: Context) {
         private const val PREFS_NAME = "pixel_ims_settings"
         private const val KEY_AUTO_APPLY_ENABLED = "auto_apply_on_reboot"
         private const val KEY_ADVANCED_SETTINGS_SHOWN = "advanced_settings_shown"
+        private const val KEY_LAST_SEEN_EXIT_TIMESTAMP = "last_seen_exit_timestamp"
         private const val KEY_LAST_APPLIED_BOOT_ID = "last_applied_boot_id"
         private const val KEY_LAST_APPLIED_AT = "last_applied_at"
         private const val KEY_LAST_APPLIED_FINGERPRINT = "last_applied_fingerprint"
@@ -61,6 +62,11 @@ class SettingsRepository(private val context: Context) {
     var autoApplyEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_APPLY_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_APPLY_ENABLED, value).apply()
+
+    /** Time of the newest crash or ANR the user has dismissed; see [CrashReports]. */
+    var lastSeenExitTimestamp: Long
+        get() = prefs.getLong(KEY_LAST_SEEN_EXIT_TIMESTAMP, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_SEEN_EXIT_TIMESTAMP, value).apply()
 
     /** The advanced settings are shown on the SIM screens; see [AdvancedTapCounter]. */
     var advancedSettingsShown: Boolean

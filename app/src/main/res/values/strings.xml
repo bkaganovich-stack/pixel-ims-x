@@ -233,4 +233,9 @@
         <item quantity="one">%d more tap to show advanced settings</item>
         <item quantity="other">%d more taps to show advanced settings</item>
     </plurals>
+    <string name="crash_report_header">The app stopped unexpectedly</string>
+    <string name="crash_report_text">Pixel IMS X crashed or stopped responding recently. You can share a report with the developer: it helps find the cause.</string>
+    <string name="crash_report_privacy">The report holds the app and Android versions, the phone model, the error and the end of the app log. Phone numbers, ICCID, IMSI and e-mail addresses are masked. Nothing is sent until you choose an app to send it with.</string>
+    <string name="crash_report_share">Share report</string>
+    <string name="crash_report_dismiss">Dismiss</string>
 </resources>

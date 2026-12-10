@@ -225,4 +225,9 @@
     <plurals name="advanced_taps_left">
         <item quantity="other">あと %d 回タップすると詳細設定が表示されます</item>
     </plurals>
+    <string name="crash_report_header">アプリが予期せず停止しました</string>
+    <string name="crash_report_text">最近 Pixel IMS X がクラッシュしたか、応答しなくなりました。開発者にレポートを共有すると、原因の特定に役立ちます。</string>
+    <string name="crash_report_privacy">レポートにはアプリと Android のバージョン、端末のモデル、エラー、アプリのログの末尾が含まれます。電話番号、ICCID、IMSI、メールアドレスは伏せられます。送信に使うアプリを選ぶまで、何も送信されません。</string>
+    <string name="crash_report_share">レポートを共有</string>
+    <string name="crash_report_dismiss">閉じる</string>
 </resources>
