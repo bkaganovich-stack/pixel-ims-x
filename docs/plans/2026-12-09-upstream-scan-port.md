@@ -171,6 +171,13 @@
 1. По исходникам AOSP для Android 16 и 17 (`CarrierConfigLoader`, обработка смены SIM) выяснить, очищаются ли переопределения при смене карты в слоте. Записать вывод со ссылками на файлы.
 2. Проверка на устройстве: SIM A с применёнными настройками → извлечь, вставить SIM B без перезагрузки → `adb shell dumpsys carrier_config` для подписки B. Есть ли в переопределениях наши ключи? Повторить для переключения eSIM-профилей.
 
+**Итог шага 0 (2026-12-10).** Исходники подтверждают утечку. `packages/services/Telephony/src/com/android/phone/CarrierConfigLoader.java`, ветки `android16-release`, `android16-qpr2-release` и `main`:
+- переопределения хранятся по слоту: `mOverrideConfigs[phoneId]` (и `mPersistentOverrideConfigs[phoneId]`);
+- извлечение SIM (`updateConfigForPhoneId` с `ICC_ABSENT`/`NOT_READY`) ведёт в `EVENT_CLEAR_CONFIG` → `clearConfigForPhone()`, который обнуляет только `mConfigFromDefaultApp` и `mConfigFromCarrierApp`;
+- `mOverrideConfigs` сбрасывается только в `overrideConfig(…, null)` (`currentOverrides[phoneId] = new PersistableBundle()`), других присваиваний нет; при сборке конфига он накладывается последним.
+
+Проверку на устройстве (п. 2) владелец пропустил: вынимать SIM сейчас неудобно. Пункт реализован по исходникам; на устройстве проверяется, что обычная работа не изменилась.
+
 **Решение по итогам шага 0.** Утечка не подтвердилась → пункт закрыт, вывод записан в `docs/troubleshooting*.md` или в этот план. Подтвердилась → шаги ниже.
 
 **Шаги (только при подтверждении).**

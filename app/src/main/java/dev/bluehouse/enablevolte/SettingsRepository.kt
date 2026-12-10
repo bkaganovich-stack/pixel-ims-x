@@ -32,6 +32,9 @@ class SettingsRepository(private val context: Context) {
 
         private fun slotKey(slotIndex: Int, key: String) = "slot_${slotIndex}_$key"
 
+        /** Per physical slot, unlike the per-card buckets of [slotKey]. */
+        private fun phoneKey(slotIndex: Int, key: String) = "phone_${slotIndex}_$key"
+
         /** Nullable booleans are stored as -1 (null, not managed), 0 or 1. */
         private fun triState(value: Boolean?) = when (value) {
             null -> -1
@@ -227,6 +230,32 @@ class SettingsRepository(private val context: Context) {
         val prefix = slotKey(slotIndex, "")
         prefs.edit().apply {
             prefs.all.keys.filter { it.startsWith(prefix) }.forEach { remove(it) }
+            apply()
+        }
+    }
+
+    /**
+     * The card the app last wrote overrides for on physical slot [slotIndex], and in which
+     * boot; see [shouldClearLeftovers]. Kept apart from the `slot_N_` buckets, which follow
+     * the card, not the slot, and are deleted by [clearSlot].
+     */
+    fun lastSlotWrite(slotIndex: Int): SlotWrite? {
+        val identity = prefs.getString(phoneKey(slotIndex, "written_for"), null) ?: return null
+        return SlotWrite(identity, prefs.getLong(phoneKey(slotIndex, "written_boot"), 0L))
+    }
+
+    fun noteSlotWrite(
+        slotIndex: Int,
+        write: SlotWrite?,
+    ) {
+        prefs.edit().apply {
+            if (write == null) {
+                remove(phoneKey(slotIndex, "written_for"))
+                remove(phoneKey(slotIndex, "written_boot"))
+            } else {
+                putString(phoneKey(slotIndex, "written_for"), write.identity)
+                putLong(phoneKey(slotIndex, "written_boot"), write.bootId)
+            }
             apply()
         }
     }
