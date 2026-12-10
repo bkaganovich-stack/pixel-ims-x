@@ -221,6 +221,10 @@ class AutoApplyWorker(
         val slotIndex = sim.slot
         val lastWrite = repo.lastSlotWrite(slotIndex) ?: return null
         val otherTool = withContext(Dispatchers.IO) { ConflictDetector.hasForeignOverrides(moder) }
+        if (otherTool == null) {
+            BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: could not read the config to look for another tool's overrides, not clearing")
+            return null
+        }
         if (!shouldClearLeftovers(lastWrite, sim.identity, repo.currentBootId, otherTool)) {
             if (otherTool && sim.identity != null && lastWrite.identity != sim.identity) {
                 BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: overrides of SIM ${shortIdentity(lastWrite.identity)} left on SIM ${shortIdentity(sim.identity)}, but another tool's overrides are there too: not clearing")

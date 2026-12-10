@@ -47,14 +47,16 @@ object ConflictDetector {
     /** Config keys other tools stamp into the overrides they write. */
     private val MARKERS = mapOf("vvb2060_config_version" to "io.github.vvb2060.ims")
 
-    /** True if another tool's marker key is in this SIM's live config (see [MARKERS]). */
-    fun hasForeignOverrides(moder: SubscriptionModer): Boolean =
-        MARKERS.keys.any { key ->
-            try {
-                moder.getValue(key) != null
-            } catch (e: Throwable) {
-                false
-            }
+    /**
+     * True if another tool's marker key is in this SIM's live config (see [MARKERS]), or null
+     * if the config could not be read: then nobody can say, and a caller about to clear the
+     * overrides must not.
+     */
+    fun hasForeignOverrides(moder: SubscriptionModer): Boolean? =
+        try {
+            moder.withConfigSnapshot { MARKERS.keys.any { moder.getValue(it) != null } }
+        } catch (e: Throwable) {
+            null
         }
 
     fun detect(
