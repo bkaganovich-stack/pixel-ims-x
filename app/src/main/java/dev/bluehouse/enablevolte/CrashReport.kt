@@ -92,8 +92,9 @@ private const val NOT_AFTER = "(?!\\w)(?!\\.\\d)"
 private val ICCID = Regex("${NOT_BEFORE}89\\d{17,18}$NOT_AFTER")
 private val IMSI = Regex("$NOT_BEFORE\\d{15}$NOT_AFTER")
 
-// "+7 912 345-67-89", "+972-50-123-4567", "+79123456789".
-private val PHONE_INTERNATIONAL = Regex("(?<![\\w])\\+\\d(?:[\\s()-]?\\d){7,14}$NOT_AFTER")
+// "+7 912 345-67-89", "+972-50-123-4567", "+79123456789", "+1 (202) 555-0123": up to two
+// separators between digits, for " (" and ") ".
+private val PHONE_INTERNATIONAL = Regex("(?<![\\w])\\+\\d(?:[\\s()-]{0,2}\\d){7,14}$NOT_AFTER")
 
 // "8 (912) 345-67-89", "8-912-345-67-89" (Russian national format with separators).
 private val PHONE_NATIONAL = Regex("${NOT_BEFORE}8[\\s-]?\\(?\\d{3}\\)?[\\s-]?\\d{3}[\\s-]\\d{2}[\\s-]\\d{2}$NOT_AFTER")
