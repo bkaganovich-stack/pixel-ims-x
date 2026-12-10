@@ -205,4 +205,6 @@
   <string name="notification_channel_name">自動適用サービス</string>
   <string name="notification_channel_description">再起動後に保存済みの IMS 設定を適用します</string>
   <string name="notification_applying_settings">IMS 設定を適用しています…</string>
+    <string name="emergency_key_read_only">緊急通報の設定は、このアプリでは一切変更しません。</string>
+    <string name="emergency_safety_note">Pixel IMS X は緊急通報の設定を一切変更しません。VoLTE、Wi-Fi 通話、VoNR をオンにすると、Android が緊急通報に使うネットワークが変わることがあります。これは Android がキャリアプロファイルに基づいて決めます。特殊な通信環境で緊急通報が重要な場合は、ご利用のキャリアにご確認ください。</string>
 </resources>

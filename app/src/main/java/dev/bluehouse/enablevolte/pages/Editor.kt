@@ -64,6 +64,7 @@ import dev.bluehouse.enablevolte.components.ClickablePropertyView
 import dev.bluehouse.enablevolte.components.FiniteLoadingDialog
 import dev.bluehouse.enablevolte.components.InfiniteLoadingDialog
 import dev.bluehouse.enablevolte.components.ValueType
+import dev.bluehouse.enablevolte.isEmergencyKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.lang.reflect.Field
@@ -518,26 +519,37 @@ fun Editor(subId: Int) {
                             .fillMaxWidth()
                             .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                 ) {
-                    ClickablePropertyView(
-                        label =
-                            if (showFieldNameInsteadOfKey) {
-                                row.fieldName
-                            } else {
-                                row.key
-                            },
-                        value = row.toString(),
-                        labelFontFamily = FontFamily.Monospace,
-                        onClick =
-                            if (getValueTypeFromFieldName(row.fieldName) != ValueType.Unknown) {
-                                {
-                                    sectionIndexOfEditingData = sectionIndex
-                                    rowIndexOfEditingData = sections[sectionIndex].rows.indexOf(row)
-                                    dataToEdit = row
-                                }
-                            } else {
-                                null
-                            },
-                    )
+                    val readOnly = isEmergencyKey(row.key)
+                    Column {
+                        ClickablePropertyView(
+                            label =
+                                if (showFieldNameInsteadOfKey) {
+                                    row.fieldName
+                                } else {
+                                    row.key
+                                },
+                            value = row.toString(),
+                            labelFontFamily = FontFamily.Monospace,
+                            onClick =
+                                if (!readOnly && getValueTypeFromFieldName(row.fieldName) != ValueType.Unknown) {
+                                    {
+                                        sectionIndexOfEditingData = sectionIndex
+                                        rowIndexOfEditingData = sections[sectionIndex].rows.indexOf(row)
+                                        dataToEdit = row
+                                    }
+                                } else {
+                                    null
+                                },
+                        )
+                        if (readOnly) {
+                            Text(
+                                stringResource(R.string.emergency_key_read_only),
+                                color = MaterialTheme.colorScheme.outline,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -545,6 +557,8 @@ fun Editor(subId: Int) {
 
     fun updateRow(data: BaseDataRow) {
         if (data.rawValue == null) return
+        // The row is read-only in the list; this keeps any other way in from writing it.
+        if (isEmergencyKey(data.key)) return
         try {
             when (data) {
                 is DataRow -> {

@@ -475,6 +475,12 @@ fun Home(
         } else {
             StringPropertyView(label = BuildConfig.VERSION_NAME, value = stringResource(R.string.running_latest_version))
         }
+        Text(
+            text = stringResource(R.string.emergency_safety_note),
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
         HeaderText(text = stringResource(R.string.permissions_capabilities))
         BooleanPropertyView(label = stringResource(R.string.shizuku_service_running), toggled = shizukuEnabled)
         BooleanPropertyView(label = stringResource(R.string.shizuku_permission_granted), toggled = shizukuGranted)

@@ -1,6 +1,7 @@
 package dev.bluehouse.enablevolte
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -139,5 +140,50 @@ class SettingsConfigGoldenTest {
     fun userAgentOnlyWhenSet() {
         val config = buildSettingsConfig(defaults.copy(userAgent = "UA/1"), sdk36)
         assertEquals("UA/1", config["ims.ims_user_agent_string"])
+    }
+
+    /**
+     * Item E: nothing applyAllSettings writes is an emergency key, or the write-point check
+     * would refuse every ordinary apply. Covers every switch on and off, every USSD/SMS
+     * choice and every Android version from 28 to 36.
+     */
+    @Test
+    fun noEmergencyKeyInAnyProfile() {
+        val allOn =
+            defaults.copy(
+                voLTEEnabled = true,
+                persistentVoLTE = true,
+                voNREnabled = true,
+                nrSAEnabled = true,
+                crossSIMEnabled = true,
+                voWiFiEnabled = true,
+                voWiFiEnabledWhileRoaming = true,
+                showIMSinSIMInfo = true,
+                allowAddingAPNs = true,
+                showVoWifiMode = true,
+                showVoWifiRoamingMode = true,
+                wfcSpnFormatIndex = 1,
+                showVoWifiIcon = true,
+                alwaysDataRATIcon = true,
+                supportWfcWifiOnly = true,
+                vtEnabled = true,
+                ssOverUtEnabled = true,
+                ssOverCDMAEnabled = true,
+                show4GForLteEnabled = true,
+                hideEnhancedDataIconEnabled = true,
+                is4GPlusEnabled = true,
+                userAgent = "UA/1",
+            )
+        val choices = listOf(true, false, null)
+        for (base in listOf(defaults, allOn, allOn.copy(voWiFiEnabled = false), allOn.copy(preferWifiCallingByDefault = false))) {
+            for (ussd in choices) {
+                for (sms in choices) {
+                    for (sdk in 28..36) {
+                        val keys = buildSettingsConfig(base.copy(ussdOverIms = ussd, smsOverIms = sms), sdk).keys
+                        keys.forEach { assertFalse("$it (sdk $sdk)", isEmergencyKey(it)) }
+                    }
+                }
+            }
+        }
     }
 }

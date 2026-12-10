@@ -212,4 +212,6 @@
     <string name="appearance">Оформление</string>
     <string name="use_system_colors">Системные цвета</string>
     <string name="use_system_colors_hint">Цвета из обоев (Material You). Если выключено, используется собственная монохромная палитра приложения.</string>
+    <string name="emergency_key_read_only">Настройки экстренных вызовов это приложение никогда не меняет.</string>
+    <string name="emergency_safety_note">Pixel IMS X никогда не меняет настройки экстренных вызовов. Включение VoLTE, звонков по Wi-Fi или VoNR может повлиять на то, через какую сеть Android направит экстренный вызов; это решает Android по профилю оператора. Если для вас важны экстренные вызовы в необычной ситуации со связью, уточните у своего оператора.</string>
 </resources>

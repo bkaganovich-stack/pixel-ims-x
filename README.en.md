@@ -25,9 +25,10 @@ The app works through the standard system API `CarrierConfigManager`, using the 
 4. [Step 4. Turn on VoLTE and VoWiFi](#-step-4-turn-on-volte-and-vowifi)
 5. [Step 5. Check that it works](#-step-5-check-that-it-works)
 6. [Keeping the settings after a restart](#-keeping-the-settings-after-a-restart)
-7. [Troubleshooting (FAQ)](#-troubleshooting-faq)
-8. [What this fork adds and building from source](#-what-this-fork-adds-and-building-from-source)
-9. [License and credits](#-license-and-credits)
+7. [Emergency calls](#-emergency-calls)
+8. [Troubleshooting (FAQ)](#-troubleshooting-faq)
+9. [What this fork adds and building from source](#-what-this-fork-adds-and-building-from-source)
+10. [License and credits](#-license-and-credits)
 
 > [!NOTE]
 > The screenshots below were taken on a phone with the interface in Russian. The menu names in the text are given as they appear in English.
@@ -151,6 +152,14 @@ Android's security architecture resets `CarrierConfig` overrides when the phone 
    * Repeat the same steps for **Pixel IMS X**.
 1. **Turn on autostart in Shizuku-Next:**
    * In the Shizuku-Next settings, turn on **Start on boot** and background monitoring (**Watchdog**). After the phone restarts and connects to a network, the service starts by itself, and **Pixel IMS X** applies the modem configuration automatically.
+
+---
+
+## 🆘 Emergency calls
+
+Pixel IMS X never changes emergency call settings. Turning on VoLTE, Wi-Fi calling or VoNR can affect which network Android uses for an emergency call; Android decides this from the carrier profile. If emergency calling matters to you in an unusual network situation, check it with your carrier.
+
+In **Expert mode** the emergency call settings are shown read-only, and the app refuses any write that contains one.
 
 ---
 

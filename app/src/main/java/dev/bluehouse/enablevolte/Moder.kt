@@ -241,6 +241,17 @@ class SubscriptionModer(
     }
 
     private fun writeConfigUnstamped(bundle: Bundle?): BrokerResult {
+        // Emergency call settings are never written, on any path (EmergencyKeys.kt). The
+        // whole write is refused, not just that key, so the refusal is seen. A clear
+        // (bundle == null) only drops our overrides and is always allowed.
+        if (bundle != null) {
+            findEmergencyKey(bundle.toNestedMap())?.let { key ->
+                val error = emergencyRefusal(key)
+                Log.w(TAG, error)
+                BootLog.append(context, APPLY_TAG, "subId=$subscriptionId: $error")
+                return BrokerResult(false, error)
+            }
+        }
         if (useBroker) {
             val args = if (bundle != null) Bundle(bundle) else Bundle().apply { putBoolean(ARG_CLEAR, true) }
             args.putInt(ARG_SUB_ID, subscriptionId)
