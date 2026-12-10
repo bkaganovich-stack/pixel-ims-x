@@ -6,7 +6,6 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.telephony.CarrierConfigManager
 import androidx.annotation.DrawableRes
-import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.IllegalStateException
 
 class SIM1VoLTEConfigToggleQSTileService : VoLTEConfigToggleQSTileService(0, R.drawable.ic_qs_volte_sim1)
@@ -21,8 +20,8 @@ open class VoLTEConfigToggleQSTileService(
     private val TAG = "SIM${simSlotIndex}VoLTEConfigToggleQSTileService"
 
     init {
-        HiddenApiBypass.addHiddenApiExemptions("L")
-        HiddenApiBypass.addHiddenApiExemptions("I")
+        // Normally already done by PixelImsApplication; a no-op then.
+        HiddenApiAccess.ensure()
     }
 
     private val moder: SubscriptionModer? get() {

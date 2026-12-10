@@ -5,7 +5,6 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.annotation.DrawableRes
-import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.IllegalStateException
 
 class SIM1IMSStatusQSTileService : IMSStatusQSTileService(0, R.drawable.ic_qs_ims_sim1)
@@ -17,8 +16,8 @@ open class IMSStatusQSTileService(
     @DrawableRes private val iconRes: Int,
 ) : TileService() {
     init {
-        HiddenApiBypass.addHiddenApiExemptions("L")
-        HiddenApiBypass.addHiddenApiExemptions("I")
+        // Normally already done by PixelImsApplication; a no-op then.
+        HiddenApiAccess.ensure()
     }
 
     private val moder: SubscriptionModer? get() {

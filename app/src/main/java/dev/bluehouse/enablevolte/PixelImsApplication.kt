@@ -2,7 +2,6 @@ package dev.bluehouse.enablevolte
 
 import android.app.Application
 import android.util.Log
-import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.shizuku.Shizuku
 
 private const val APP_TAG = "PixelIMS:Application"
@@ -38,8 +37,7 @@ class PixelImsApplication : Application() {
 
         // Needed before any telephony call, and this process may be started by
         // ShizukuProvider with no Activity ever created.
-        HiddenApiBypass.addHiddenApiExemptions("L")
-        HiddenApiBypass.addHiddenApiExemptions("I")
+        HiddenApiAccess.ensure(this)
 
         try {
             Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
