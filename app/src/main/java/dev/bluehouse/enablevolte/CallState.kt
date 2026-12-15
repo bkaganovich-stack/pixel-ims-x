@@ -38,6 +38,16 @@ fun combineCallStates(states: List<Int?>): CallCheck =
         else -> CallCheck.IDLE
     }
 
+/**
+ * For some minutes after an emergency call the phone may be in emergency callback mode, so
+ * that the emergency service can call back. The call itself is over by then, but an IMS reset
+ * could still get in the way, so it counts as a call. Null: could not be read, no say.
+ */
+fun withEmergencyCallback(
+    check: CallCheck,
+    modes: List<Boolean?>,
+): CallCheck = if (modes.any { it == true }) CallCheck.IN_CALL else check
+
 /** A wait of auto-apply for a call to end: when it began, in which boot, and what was logged. */
 data class CallWait(
     val sinceElapsed: Long,
@@ -88,12 +98,33 @@ class CallStateReader(
         }
 
     /** Never throws. Does Binder calls, so not for the main thread. */
-    fun read(): CallCheck =
+    fun read(): CallCheck {
+        val check =
+            try {
+                if (telecom.isInCall(SHELL_PACKAGE, null)) CallCheck.IN_CALL else CallCheck.IDLE
+            } catch (e: Throwable) {
+                Log.w(CALL_TAG, "ITelecomService.isInCall failed, asking telephony", e)
+                readPerSubscription()
+            }
+        if (check == CallCheck.IN_CALL) return check
+        return withEmergencyCallback(check, emergencyCallbackModes())
+    }
+
+    /** Only reads the mode; nothing here starts or ends it. */
+    private fun emergencyCallbackModes(): List<Boolean?> =
         try {
-            if (telecom.isInCall(SHELL_PACKAGE, null)) CallCheck.IN_CALL else CallCheck.IDLE
+            val telephony = this.loadCachedInterface { telephony }
+            CarrierModer(context).subscriptions.map { sub ->
+                try {
+                    telephony.getEmergencyCallbackMode(sub.subscriptionId)
+                } catch (e: Throwable) {
+                    Log.w(CALL_TAG, "getEmergencyCallbackMode failed", e)
+                    null
+                }
+            }
         } catch (e: Throwable) {
-            Log.w(CALL_TAG, "ITelecomService.isInCall failed, asking telephony", e)
-            readPerSubscription()
+            Log.w(CALL_TAG, "emergency callback mode unreadable", e)
+            emptyList()
         }
 
     private fun readPerSubscription(): CallCheck =

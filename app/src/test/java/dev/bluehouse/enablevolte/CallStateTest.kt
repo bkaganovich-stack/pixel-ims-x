@@ -35,6 +35,15 @@ class CallStateTest {
     }
 
     @Test
+    fun emergencyCallbackModeCountsAsACall() {
+        assertEquals(CallCheck.IN_CALL, withEmergencyCallback(CallCheck.IDLE, listOf(false, true)))
+        assertEquals(CallCheck.IN_CALL, withEmergencyCallback(CallCheck.UNKNOWN, listOf(null, true)))
+        assertEquals(CallCheck.IDLE, withEmergencyCallback(CallCheck.IDLE, listOf(false, null)))
+        assertEquals(CallCheck.IDLE, withEmergencyCallback(CallCheck.IDLE, emptyList()))
+        assertEquals(CallCheck.UNKNOWN, withEmergencyCallback(CallCheck.UNKNOWN, listOf(false)))
+    }
+
+    @Test
     fun oneLogLinePerWait() {
         val (first, firstLog) = nextCallWait(null, 1_000, boot)
         assertEquals(CallWaitLog.STARTED, firstLog)

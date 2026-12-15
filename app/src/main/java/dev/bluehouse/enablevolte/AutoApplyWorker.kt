@@ -449,10 +449,10 @@ class AutoApplyWorker(
         /**
          * Queues a look at the call state in [AFTER_CALL_DELAY_S], unless one is queued
          * already. Not plain KEEP: the after-call run queues its own successor, and KEEP
-         * would drop that one because the run asking for it is still going. Only called
-         * under [runLock], so two runs cannot both find nothing queued.
+         * would drop that one because the run asking for it is still going. The worker calls
+         * it under [runLock]; the SIM screen does not, and at worst queues one check too many.
          */
-        private suspend fun enqueueAfterCall(context: Context) {
+        internal suspend fun enqueueAfterCall(context: Context) {
             val workManager = WorkManager.getInstance(context)
             val states = workManager.getWorkInfosForUniqueWorkFlow(AFTER_CALL_WORK_NAME).first().map { it.state }
             if (!needsNewCheck(states)) return
