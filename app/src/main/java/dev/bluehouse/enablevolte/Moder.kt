@@ -16,6 +16,7 @@ import android.telephony.CarrierConfigManager
 import android.telephony.ServiceState
 import android.telephony.SubscriptionInfo
 import android.telephony.TelephonyFrameworkInitializer
+import android.telephony.TelephonyManager
 import android.telephony.ims.ProvisioningManager
 import android.util.Log
 import android.widget.Toast
@@ -627,7 +628,20 @@ class SubscriptionModer(
             false
         }
 
-    private fun configMatches(settings: SubscriptionSettings): Boolean {
+    /** For the log: everything but the per-SIM backup calling flag is as [settings] say. */
+    fun onlyBackupCallingFlagDiffers(settings: SubscriptionSettings): Boolean =
+        try {
+            settings.crossSIMEnabled &&
+                isCrossSimUserFlagEnabled == false &&
+                withConfigSnapshot { configMatches(settings, checkUserFlag = false) }
+        } catch (e: Throwable) {
+            false
+        }
+
+    private fun configMatches(
+        settings: SubscriptionSettings,
+        checkUserFlag: Boolean = true,
+    ): Boolean {
         val vonrMatches =
             Build.VERSION.SDK_INT < VERSION_CODES.UPSIDE_DOWN_CAKE ||
                 isVoNrConfigEnabled == settings.voNREnabled
@@ -640,7 +654,7 @@ class SubscriptionModer(
             Build.VERSION.SDK_INT < VERSION_CODES.TIRAMISU ||
                 (
                     isCrossSIMConfigEnabled == settings.crossSIMEnabled &&
-                        (!settings.crossSIMEnabled || isCrossSimUserFlagEnabled != false)
+                        (!checkUserFlag || !settings.crossSIMEnabled || isCrossSimUserFlagEnabled != false)
                 )
 
         return isVoLteConfigEnabled == settings.voLTEEnabled &&
@@ -662,9 +676,11 @@ class SubscriptionModer(
     //
     // Backup calling needs two things: the carrier config gate
     // (carrier_cross_sim_ims_available_bool) and a per-subscription user flag, column
-    // cross_sim_calling_enabled of the subscription database. Android 14 removed the
-    // Settings switch that set the flag, so on most SIMs it stays 0 and the feature never
-    // engages however the carrier config is set (issue #6).
+    // cross_sim_calling_enabled of the subscription database (issue #6). There is no switch
+    // for the flag in the system settings: CrossSimCallingViewModel writes it there, from
+    // "Automatic data switching", each time a SIM page opens. With that switch off
+    // it goes back to 0 on every SIM, whatever this app wrote (seen on a Pixel 11,
+    // Android 17, 2026-12-15); see BackupCallingStatus.
 
     /** The per-SIM user flag, or null when the platform refuses to tell. */
     val isCrossSimUserFlagEnabled: Boolean?
@@ -757,6 +773,25 @@ class SubscriptionModer(
                 Log.e(TAG, "restoreBackupCallingFlag failed", e)
                 BrokerResult(false, "${e.javaClass.simpleName}: ${e.message}")
             }.also { toastIfFailed(it) }
+        }
+
+    /** See [combineAutoDataSwitch]; null when the platform refuses to tell. */
+    fun autoDataSwitch(activeSubIds: List<Int>): Boolean? =
+        try {
+            val telephony = this.loadCachedInterface { telephony }
+            val policies =
+                activeSubIds.associateWith { subId ->
+                    try {
+                        telephony.isMobileDataPolicyEnabled(subId, TelephonyManager.MOBILE_DATA_POLICY_AUTO_DATA_SWITCH)
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "isMobileDataPolicyEnabled failed", e)
+                        null
+                    }
+                }
+            combineAutoDataSwitch(policies, this.loadCachedInterface { sub }.defaultDataSubId)
+        } catch (e: Throwable) {
+            Log.w(TAG, "auto data switch unreadable", e)
+            null
         }
 
     // ── Radio state, read for the 5G diagnostics ─────────────────────────────

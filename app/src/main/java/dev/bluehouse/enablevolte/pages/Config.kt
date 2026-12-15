@@ -50,6 +50,7 @@ import dev.bluehouse.enablevolte.SubscriptionModer
 import dev.bluehouse.enablevolte.SubscriptionSettings
 import dev.bluehouse.enablevolte.checkShizukuPermission
 import dev.bluehouse.enablevolte.hasManagedAdvanced
+import dev.bluehouse.enablevolte.components.BackupCallingNotice
 import dev.bluehouse.enablevolte.components.BooleanPropertyView
 import dev.bluehouse.enablevolte.components.ClickablePropertyView
 import dev.bluehouse.enablevolte.components.HeaderText
@@ -485,6 +486,7 @@ fun Config(
                     saveCurrentSettings()
                 }
             }
+            if (VERSION.SDK_INT >= VERSION_CODES.TIRAMISU) BackupCallingNotice(moder, enabled = crossSIMEnabled)
             BooleanPropertyView(label = stringResource(R.string.enable_vowifi), toggled = voWiFiEnabled) {
                 voWiFiEnabled =
                     if (voWiFiEnabled) {

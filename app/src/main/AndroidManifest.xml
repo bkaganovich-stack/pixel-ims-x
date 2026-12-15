@@ -35,6 +35,8 @@
         <!-- IMS stack detection, see ImsStack.kt. -->
         <package android:name="com.shannon.imsservice" />
         <package android:name="com.android.imsstack" />
+        <!-- Whether Backup calling follows the auto data switch, see BackupCalling.kt. -->
+        <package android:name="com.android.settings" />
     </queries>
 
     <application

@@ -16,6 +16,7 @@
   <string name="enable_vonr">VoNR を有効化</string>
   <string name="enable_nr_sa">5G SA (スタンドアロン) を有効化</string>
   <string name="enable_crosssim">バックアップ通話を有効化</string>
+  <string name="backup_calling_will_be_reset">「自動データ切り替え」がオフの間、Android はバックアップ通話をオフにします。SIM の設定でオンにしてください。</string>
   <string name="enable_vowifi">Wi-Fi 通話を有効化</string>
   <string name="enable_vowifi_while_roamed">ローミング中に Wi-Fi 通話を有効化</string>
   <string name="show_vowifi_preference_in_settings">設定で Wi-Fi 通話の環境設定を表示</string>
@@ -161,6 +162,10 @@
   <string name="conflict_manual">使用したときだけキャリア設定を変更します。タップでアプリ情報を開きます。</string>
   <string name="diag_verdict_warnings">5G を完全に妨げるものはありませんが、下の警告を確認してください。</string>
   <string name="diag_ims_stack">IMS スタック: %1$s</string>
+  <string name="diag_backup_calling">バックアップ通話: フラグ %1$s、データの自動切り替え %2$s</string>
+  <string name="diag_on">オン</string>
+  <string name="diag_off">オフ</string>
+  <string name="diag_unknown">不明</string>
   <string name="ims_stack_shannon">Shannon</string>
   <string name="ims_stack_aosp">AOSP ImsStack (MediaTek)</string>
   <string name="ims_stack_unknown">不明</string>

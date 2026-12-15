@@ -252,6 +252,11 @@ class AutoApplyWorker(
                 BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: already matches, no IMS reset needed")
                 continue
             }
+            if (moder.onlyBackupCallingFlagDiffers(settings) &&
+                BackupCalling.read(applicationContext, moder).status(crossSimConfig = true) == BackupCallingStatus.WILL_BE_RESET
+            ) {
+                BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: backup calling flag was reset by system settings (auto data switch off)")
+            }
 
             // The write stamps repo.lastAppliedAt itself (SubscriptionModer.writeConfigNow),
             // so the broadcasts it causes are ignored as our own echo.
