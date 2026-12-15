@@ -3,15 +3,21 @@ package dev.bluehouse.enablevolte
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
@@ -32,12 +38,27 @@ private const val WORKER_TAG = "PixelIMS:AutoApplyWorker"
  * The short wait below is only for the case where Shizuku is seconds away. The real trigger
  * for a late start is [PixelImsApplication]: ShizukuProvider starts our process as soon as
  * the daemon comes up, and the sticky listener there enqueues this worker.
+ *
+ * Nothing is written and IMS is not reset while the phone is in a call, since the reset would
+ * drop it: the run ends and a check is queued for a minute later ([enqueueAfterCall]), again
+ * and again until the call is over.
  */
 class AutoApplyWorker(
     appContext: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result {
+    /** This run was queued by an earlier one that found the phone in a call. */
+    private val afterCall: Boolean = inputData.getBoolean(KEY_AFTER_CALL, false)
+
+    /** Something was left undone because of a call. */
+    private var deferred = false
+    private var unknownCallStateLogged = false
+
+    // One run at a time: the normal and the after-call work have different unique names, so
+    // WorkManager would happily run both at once, and each would write and reset IMS.
+    override suspend fun doWork(): Result = runLock.withLock { run() }
+
+    private suspend fun run(): Result {
         val repo = SettingsRepository(applicationContext)
 
         if (!repo.autoApplyEnabled) {
@@ -49,11 +70,24 @@ class AutoApplyWorker(
         if (!awaitShizuku()) {
             BootLog.append(applicationContext, WORKER_TAG, "Shizuku unavailable, will retry with backoff")
             notifyFailure(repo, applicationContext.getString(R.string.notify_failed_shizuku))
-            return Result.retry()
+            return retryLater()
         }
 
+        if (inCall()) {
+            waitForCallEnd(repo)
+            return Result.success()
+        }
+        repo.callWait = null
+
         return try {
+            runPendingRestarts(repo)
             val applied = applySettings(repo)
+            if (deferred) {
+                // Not markApplied(): the next trigger must look again even if the queued
+                // check gets lost.
+                waitForCallEnd(repo)
+                return Result.success()
+            }
             repo.markApplied()
             BootLog.append(applicationContext, WORKER_TAG, "done, applied to $applied subscription(s)")
             AutoApplyNotifier.cancelFailed(applicationContext)
@@ -63,7 +97,80 @@ class AutoApplyWorker(
             BootLog.appendError(applicationContext, WORKER_TAG, "apply failed, will retry", e)
             val reason = "${e.javaClass.simpleName}: ${e.message ?: ""}".take(MAX_REASON_CHARS)
             notifyFailure(repo, applicationContext.getString(R.string.notify_failed_error, reason))
-            Result.retry()
+            retryLater()
+        }
+    }
+
+    /**
+     * The after-call work never retries by itself: waiting out a backoff of up to hours, it
+     * would keep a later call's check from being queued. The normal work takes over.
+     */
+    private fun retryLater(): Result {
+        if (!afterCall) return Result.retry()
+        enqueue(applicationContext)
+        return Result.success()
+    }
+
+    /** Asks for the call state right now; see [inCallDecision]. */
+    private fun inCall(): Boolean {
+        val check = CallStateReader(applicationContext).read()
+        if (check == CallCheck.UNKNOWN && !unknownCallStateLogged) {
+            unknownCallStateLogged = true
+            BootLog.append(applicationContext, WORKER_TAG, "call state unreadable, going on as if there is no call")
+        }
+        return inCallDecision(check) == InCallDecision.DEFER
+    }
+
+    /** For the moment right before an IMS reset of [slot]; a no leaves a mark for a later run. */
+    private fun mayReset(
+        slot: Int,
+        repo: SettingsRepository,
+    ): Boolean {
+        if (!inCall()) return true
+        deferred = true
+        repo.markPendingImsRestart(slot)
+        return false
+    }
+
+    /** Queues the next check, and logs once per wait, not once per check. */
+    private suspend fun waitForCallEnd(repo: SettingsRepository) {
+        val (wait, log) = nextCallWait(repo.callWait, SystemClock.elapsedRealtime(), repo.currentBootId)
+        repo.callWait = wait
+        when (log) {
+            CallWaitLog.STARTED -> BootLog.append(applicationContext, WORKER_TAG, "the phone is in a call, waiting for it to end")
+            CallWaitLog.LONG -> BootLog.append(applicationContext, WORKER_TAG, "still waiting for a call to end after 2 hours")
+            CallWaitLog.NONE -> Unit
+        }
+        enqueueAfterCall(applicationContext)
+    }
+
+    /** IMS resets an earlier run owes because a call was on; the config is already in place. */
+    private suspend fun runPendingRestarts(repo: SettingsRepository) {
+        val marks = repo.pendingImsRestarts()
+        if (marks.isEmpty()) return
+        val due = pendingRestartSlots(marks, repo.currentBootId)
+        (marks.keys - due.toSet()).forEach { repo.clearPendingImsRestart(it) }
+        if (due.isEmpty()) return
+        val subscriptions = CarrierModer(applicationContext).subscriptions
+        for (slot in due) {
+            val sub = subscriptions.firstOrNull { it.simSlotIndex == slot }
+            if (sub == null) {
+                repo.clearPendingImsRestart(slot)
+                continue
+            }
+            val moder = SubscriptionModer(applicationContext, sub.subscriptionId)
+            // The config already matches, so nothing later would reset IMS instead: try again
+            // here. Not forever, and not by failing the run: a reset that keeps failing has
+            // never been reported as a failed auto-apply.
+            var reset = false
+            for (attempt in 1..PENDING_RESTART_ATTEMPTS) {
+                reset = withContext(Dispatchers.IO) { moder.restartIMSIf { mayReset(slot, repo) }.get() }
+                if (deferred) return
+                if (reset) break
+                if (attempt < PENDING_RESTART_ATTEMPTS) delay(PENDING_RESTART_RETRY_MS)
+            }
+            repo.clearPendingImsRestart(slot)
+            BootLog.append(applicationContext, WORKER_TAG, "slot $slot: IMS ${if (reset) "restarted" else "restart FAILED"} after the call")
         }
     }
 
@@ -131,6 +238,11 @@ class AutoApplyWorker(
         for (sim in resolveSims(applicationContext, repo, subscriptions)) {
             val moder = SubscriptionModer(applicationContext, sim.subscriptionId)
             val slotIndex = sim.slot
+            // Again for every SIM: the registration check of the one before takes up to 40 s.
+            if (deferred || inCall()) {
+                deferred = true
+                break
+            }
             if (sim.decision is BindingDecision.UnknownSim) clearLeftovers(sim, moder, repo)?.let { failures += it }
             val settings = settingsFor(sim, repo) ?: continue
 
@@ -143,7 +255,7 @@ class AutoApplyWorker(
 
             // The write stamps repo.lastAppliedAt itself (SubscriptionModer.writeConfigNow),
             // so the broadcasts it causes are ignored as our own echo.
-            val result = withContext(Dispatchers.IO) { moder.applyAllSettings(settings).get() }
+            val result = withContext(Dispatchers.IO) { moder.applyAllSettings(settings) { mayReset(slotIndex, repo) }.get() }
             if (!result.ok) {
                 BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: apply FAILED: ${result.error}")
                 failures += "slot $slotIndex: ${result.error}"
@@ -157,7 +269,11 @@ class AutoApplyWorker(
             }
             notAccepted += result.mismatched.size
             applied++
-            if (settings.voLTEEnabled || settings.voWiFiEnabled) logImsRegistration(moder, slotIndex)
+            if (result.resetDeferred) {
+                BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: applied, the IMS restart waits for the call to end")
+            } else if (settings.voLTEEnabled || settings.voWiFiEnabled) {
+                logImsRegistration(moder, slotIndex)
+            }
         }
         if (notAccepted > 0) {
             AutoApplyNotifier.notifyNotAccepted(applicationContext, notAccepted)
@@ -238,8 +354,9 @@ class AutoApplyWorker(
             BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: clearing FAILED: ${result.error}")
             return "slot $slotIndex clear: ${result.error}"
         }
-        withContext(Dispatchers.IO) { moder.restartIMSRegistration().get() }
-        BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: overrides cleared, IMS restarted")
+        withContext(Dispatchers.IO) { moder.restartIMSIf { mayReset(slotIndex, repo) }.get() }
+        val restart = if (deferred) "the IMS restart waits for the call to end" else "IMS restarted"
+        BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: overrides cleared, $restart")
         return null
     }
 
@@ -311,6 +428,12 @@ class AutoApplyWorker(
 
     companion object {
         private const val WORK_NAME = "pixel-ims-auto-apply"
+        private const val AFTER_CALL_WORK_NAME = "auto-apply-after-call"
+        private const val KEY_AFTER_CALL = "after_call"
+        private const val AFTER_CALL_DELAY_S = 60L
+        private const val PENDING_RESTART_ATTEMPTS = 3
+        private const val PENDING_RESTART_RETRY_MS = 5_000L
+        private val runLock = Mutex()
         private const val SHIZUKU_WAIT_MS = 60_000L
         private const val IMS_DROP_WAIT_MS = 10_000L
         private const val IMS_WAIT_MS = 30_000L
@@ -332,5 +455,27 @@ class AutoApplyWorker(
                 .getInstance(context)
                 .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
         }
+
+        /**
+         * Queues a look at the call state in [AFTER_CALL_DELAY_S], unless one is queued
+         * already. Not plain KEEP: the after-call run queues its own successor, and KEEP
+         * would drop that one because the run asking for it is still going. The worker calls
+         * it under [runLock]; the SIM screen does not, and at worst queues one check too many.
+         */
+        internal suspend fun enqueueAfterCall(context: Context) {
+            val workManager = WorkManager.getInstance(context)
+            val states = workManager.getWorkInfosForUniqueWorkFlow(AFTER_CALL_WORK_NAME).first().map { it.state }
+            if (!needsNewCheck(states)) return
+            val request =
+                OneTimeWorkRequestBuilder<AutoApplyWorker>()
+                    .setInitialDelay(AFTER_CALL_DELAY_S, TimeUnit.SECONDS)
+                    .setInputData(workDataOf(KEY_AFTER_CALL to true))
+                    .build()
+            workManager.enqueueUniqueWork(AFTER_CALL_WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        }
+
+        /** True unless a check that has not started yet is queued. */
+        internal fun needsNewCheck(states: List<WorkInfo.State>): Boolean =
+            states.none { it == WorkInfo.State.ENQUEUED || it == WorkInfo.State.BLOCKED }
     }
 }

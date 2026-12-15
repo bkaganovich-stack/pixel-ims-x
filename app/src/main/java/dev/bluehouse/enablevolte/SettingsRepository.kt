@@ -56,6 +56,12 @@ class SettingsRepository(private val context: Context) {
         private fun lastImsResetKey(slotIndex: Int) = "last_ims_reset_$slotIndex"
 
         private fun lastImsResetBootKey(slotIndex: Int) = "last_ims_reset_boot_$slotIndex"
+
+        private fun pendingImsRestartKey(slotIndex: Int) = "pending_ims_restart_$slotIndex"
+
+        private const val KEY_CALL_WAIT_SINCE = "call_wait_since"
+        private const val KEY_CALL_WAIT_BOOT = "call_wait_boot"
+        private const val KEY_CALL_WAIT_LONG = "call_wait_long_logged"
     }
 
     private val prefs: SharedPreferences
@@ -186,6 +192,51 @@ class SettingsRepository(private val context: Context) {
             .putLong(lastImsResetBootKey(slot), currentBootId)
             .apply()
     }
+
+    /**
+     * Slots whose IMS reset [AutoApplyWorker] put off because of a call, with the boot each
+     * mark was made in; see [pendingRestartSlots]. Any reset of the slot clears its mark.
+     */
+    fun pendingImsRestarts(): Map<Int, Long> {
+        val prefs = prefs
+        return (0..1)
+            .filter { prefs.contains(pendingImsRestartKey(it)) }
+            .associateWith { prefs.getLong(pendingImsRestartKey(it), 0) }
+    }
+
+    fun markPendingImsRestart(slot: Int) {
+        prefs.edit().putLong(pendingImsRestartKey(slot), currentBootId).apply()
+    }
+
+    fun clearPendingImsRestart(slot: Int) {
+        if (prefs.contains(pendingImsRestartKey(slot))) prefs.edit().remove(pendingImsRestartKey(slot)).apply()
+    }
+
+    /** The wait for a call to end that auto-apply is in, or null; see [nextCallWait]. */
+    var callWait: CallWait?
+        get() {
+            val prefs = prefs
+            if (!prefs.contains(KEY_CALL_WAIT_SINCE)) return null
+            return CallWait(
+                sinceElapsed = prefs.getLong(KEY_CALL_WAIT_SINCE, 0),
+                bootId = prefs.getLong(KEY_CALL_WAIT_BOOT, 0),
+                longWaitLogged = prefs.getBoolean(KEY_CALL_WAIT_LONG, false),
+            )
+        }
+        set(value) {
+            prefs.edit().apply {
+                if (value == null) {
+                    remove(KEY_CALL_WAIT_SINCE)
+                    remove(KEY_CALL_WAIT_BOOT)
+                    remove(KEY_CALL_WAIT_LONG)
+                } else {
+                    putLong(KEY_CALL_WAIT_SINCE, value.sinceElapsed)
+                    putLong(KEY_CALL_WAIT_BOOT, value.bootId)
+                    putBoolean(KEY_CALL_WAIT_LONG, value.longWaitLogged)
+                }
+                apply()
+            }
+        }
 
     fun loadCrossSimBackup(simIdentity: String): Int? =
         if (prefs.contains(crossSimBackupKey(simIdentity))) prefs.getInt(crossSimBackupKey(simIdentity), -1) else null
