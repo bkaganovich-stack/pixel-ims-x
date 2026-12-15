@@ -15,6 +15,7 @@
     <string name="enable_vonr">Включить VoNR</string>
     <string name="enable_nr_sa">Включить 5G SA (standalone)</string>
     <string name="enable_crosssim">Включить резервные звонки (Backup Calling)</string>
+    <string name="backup_calling_will_be_reset">Android выключит Backup calling, пока выключено «Автоматически переключать мобильный интернет». Включите его в настройках SIM.</string>
     <string name="enable_vowifi">Включить VoWiFi</string>
     <string name="enable_vowifi_while_roamed">Включить VoWiFi в роуминге</string>
     <string name="show_vowifi_preference_in_settings">Показывать настройку VoWiFi в системных настройках</string>
@@ -191,6 +192,10 @@
     <string name="conflict_manual">Меняет настройки оператора только когда вы им пользуетесь. Нажмите, чтобы открыть сведения о приложении.</string>
     <string name="diag_verdict_warnings">Ничто не блокирует 5G напрямую, но посмотрите предупреждения ниже.</string>
     <string name="diag_ims_stack">IMS-стек: %1$s</string>
+    <string name="diag_backup_calling">Backup calling: флаг %1$s, автопереключение данных %2$s</string>
+    <string name="diag_on">включён</string>
+    <string name="diag_off">выключен</string>
+    <string name="diag_unknown">неизвестно</string>
     <string name="ims_stack_shannon">Shannon</string>
     <string name="ims_stack_aosp">AOSP ImsStack (MediaTek)</string>
     <string name="ims_stack_unknown">Неизвестно</string>

@@ -31,6 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.bluehouse.enablevolte.BackupCalling
+import dev.bluehouse.enablevolte.BackupCallingState
 import dev.bluehouse.enablevolte.BrokerQueue
 import dev.bluehouse.enablevolte.CheckStatus
 import dev.bluehouse.enablevolte.DiagnosticCheck
@@ -57,8 +59,12 @@ fun Diagnostics(subId: Int) {
     val scope = rememberCoroutineScope()
     var checks by remember { mutableStateOf<List<DiagnosticCheck>?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var backupCalling by remember { mutableStateOf<BackupCallingState?>(null) }
 
     suspend fun refresh() {
+        if (VERSION.SDK_INT >= VERSION_CODES.TIRAMISU) {
+            backupCalling = withContext(Dispatchers.IO) { BackupCalling.read(context, moder) }
+        }
         if (VERSION.SDK_INT < VERSION_CODES.S) {
             checks = emptyList()
             return
@@ -114,6 +120,19 @@ fun Diagnostics(subId: Int) {
             color = MaterialTheme.colorScheme.outline,
             modifier = Modifier.padding(bottom = 8.dp),
         )
+        backupCalling?.let {
+            Text(
+                text =
+                    stringResource(
+                        R.string.diag_backup_calling,
+                        stringResource(onOffUnknown(it.userFlag)),
+                        stringResource(onOffUnknown(it.autoDataSwitch)),
+                    ),
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
         if (current.isEmpty()) {
             Text(stringResource(R.string.diag_unsupported_android))
             return@Column
@@ -188,6 +207,13 @@ private fun fixLabel(fix: DiagnosticFix): Int =
         DiagnosticFix.RESTART_IMS -> R.string.restart_ims_registration
     }
 
+private fun onOffUnknown(value: Boolean?): Int =
+    when (value) {
+        true -> R.string.diag_on
+        false -> R.string.diag_off
+        null -> R.string.diag_unknown
+    }
+
 fun imsStackLabel(stack: ImsStack): Int =
     when (stack) {
         ImsStack.SHANNON -> R.string.ims_stack_shannon
@@ -197,6 +223,23 @@ fun imsStackLabel(stack: ImsStack): Int =
 
 /** Settings.ACTION_MANAGE_ALL_SIM_PROFILES_SETTINGS, spelled out so it resolves on every SDK. */
 private const val ACTION_MANAGE_ALL_SIM_PROFILES_SETTINGS = "android.settings.MANAGE_ALL_SIM_PROFILES_SETTINGS"
+
+/**
+ * Opens the screen with "Automatically switch mobile data": the list of SIMs since
+ * Android 15, the page of the SIM itself before.
+ */
+internal fun openAutoDataSwitchSettings(
+    context: Context,
+    subId: Int,
+) {
+    val intent =
+        if (VERSION.SDK_INT >= VERSION_CODES.VANILLA_ICE_CREAM) {
+            Intent(ACTION_MANAGE_ALL_SIM_PROFILES_SETTINGS)
+        } else {
+            Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS).putExtra(Settings.EXTRA_SUB_ID, subId)
+        }
+    openSettings(context, intent)
+}
 
 /** Opens a Settings screen, falling back to the top-level network page if it is missing. */
 private fun openSettings(
