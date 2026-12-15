@@ -16,7 +16,7 @@
   <string name="enable_vonr">VoNR を有効化</string>
   <string name="enable_nr_sa">5G SA (スタンドアロン) を有効化</string>
   <string name="enable_crosssim">バックアップ通話を有効化</string>
-  <string name="backup_calling_will_be_reset">「モバイルデータの自動切り替え」がオフの間、Android はバックアップ通話をオフにします。SIM の設定でオンにしてください。</string>
+  <string name="backup_calling_will_be_reset">「自動データ切り替え」がオフの間、Android はバックアップ通話をオフにします。SIM の設定でオンにしてください。</string>
   <string name="enable_vowifi">Wi-Fi 通話を有効化</string>
   <string name="enable_vowifi_while_roamed">ローミング中に Wi-Fi 通話を有効化</string>
   <string name="show_vowifi_preference_in_settings">設定で Wi-Fi 通話の環境設定を表示</string>

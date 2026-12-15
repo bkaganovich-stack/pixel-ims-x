@@ -225,7 +225,7 @@ fun imsStackLabel(stack: ImsStack): Int =
 private const val ACTION_MANAGE_ALL_SIM_PROFILES_SETTINGS = "android.settings.MANAGE_ALL_SIM_PROFILES_SETTINGS"
 
 /**
- * Opens the screen with "Automatically switch mobile data": the list of SIMs since
+ * Opens the screen with "Automatic data switching": the list of SIMs since
  * Android 15, the page of the SIM itself before.
  */
 internal fun openAutoDataSwitchSettings(

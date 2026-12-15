@@ -15,7 +15,7 @@
     <string name="enable_vonr">Включить VoNR</string>
     <string name="enable_nr_sa">Включить 5G SA (standalone)</string>
     <string name="enable_crosssim">Включить резервные звонки (Backup Calling)</string>
-    <string name="backup_calling_will_be_reset">Android выключит Backup calling, пока выключено «Автоматически переключать мобильный интернет». Включите его в настройках SIM.</string>
+    <string name="backup_calling_will_be_reset">Android выключит Backup calling, пока выключено «Автопереключение моб. трафика». Включите его в настройках SIM.</string>
     <string name="enable_vowifi">Включить VoWiFi</string>
     <string name="enable_vowifi_while_roamed">Включить VoWiFi в роуминге</string>
     <string name="show_vowifi_preference_in_settings">Показывать настройку VoWiFi в системных настройках</string>

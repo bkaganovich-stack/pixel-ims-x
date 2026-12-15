@@ -15,7 +15,7 @@
     <string name="enable_vonr">Enable VoNR</string>
     <string name="enable_nr_sa">Enable 5G SA (standalone)</string>
     <string name="enable_crosssim">Enable Backup Calling</string>
-    <string name="backup_calling_will_be_reset">Android will turn Backup calling off while \"Automatically switch mobile data\" is off. Turn it on in the SIM settings.</string>
+    <string name="backup_calling_will_be_reset">Android will turn Backup calling off while \"Automatic data switching\" is off. Turn it on in the SIM settings.</string>
     <string name="enable_vowifi">Enable VoWiFi</string>
     <string name="enable_vowifi_while_roamed">Enable VoWiFi while roaming</string>
     <string name="show_vowifi_preference_in_settings">Show VoWiFi preference in Settings</string>

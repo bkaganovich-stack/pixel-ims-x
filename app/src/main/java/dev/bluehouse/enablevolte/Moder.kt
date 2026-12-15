@@ -646,7 +646,7 @@ class SubscriptionModer(
     // (carrier_cross_sim_ims_available_bool) and a per-subscription user flag, column
     // cross_sim_calling_enabled of the subscription database (issue #6). There is no switch
     // for the flag in the system settings: CrossSimCallingViewModel writes it there, from
-    // "Automatically switch mobile data", each time a SIM page opens. With that switch off
+    // "Automatic data switching", each time a SIM page opens. With that switch off
     // it goes back to 0 on every SIM, whatever this app wrote (seen on a Pixel 11,
     // Android 17, 2026-12-15); see BackupCallingStatus.
 
