@@ -52,7 +52,7 @@ object InterfaceCache {
 }
 
 /** Package name Shizuku calls are attributed to: they run as the shell uid. */
-private const val SHELL_PACKAGE = "com.android.shell"
+internal const val SHELL_PACKAGE = "com.android.shell"
 
 /** Subscription database columns (SubscriptionManager.VOIMS_OPT_IN_STATUS / ENHANCED_4G_MODE_ENABLED). */
 /** Long enough for a tap's carrier config writes to land and for ImsStack to load them. */
@@ -287,8 +287,15 @@ class SubscriptionModer(
      * path can reset a slot twice in quick succession. [beforeReset] runs after the wait,
      * right before the reset. Returns the part of the wait caused by an earlier reset (not the
      * short settle after a config write), for the boot log.
+     *
+     * [mayReset] is asked last, after the wait: if it says no, nothing is reset and the
+     * result is null. Only [AutoApplyWorker] passes one, to keep off a call; what the user
+     * starts always resets.
      */
-    private fun resetImsNow(beforeReset: () -> Unit = {}): Long {
+    private fun resetImsNow(
+        mayReset: () -> Boolean = { true },
+        beforeReset: () -> Unit = {},
+    ): Long? {
         val telephony = this.loadCachedInterface { telephony }
         val sub = this.loadCachedInterface { sub }
         val slot = sub.getSlotIndex(this.subscriptionId)
@@ -308,11 +315,16 @@ class SubscriptionModer(
             Thread.sleep(wait)
         }
         beforeReset()
+        if (!mayReset()) {
+            Log.i(TAG, "resetIms slot=$slot held back")
+            return null
+        }
         telephony.resetIms(slot)
         val now = SystemClock.elapsedRealtime()
         ImsResetTracker.noteReset(slot, now)
         try {
             repo.saveLastImsReset(slot, now)
+            repo.clearPendingImsRestart(slot)
         } catch (e: Throwable) {
             Log.w(TAG, "could not save the IMS reset time", e)
         }
@@ -495,11 +507,30 @@ class SubscriptionModer(
     }
 
     /**
+     * An IMS reset that [mayReset] can still hold back right before it happens; the future
+     * says whether IMS was reset. Never shared with [restartIMSRegistration]: a reset the
+     * user asked for must not join one that may be held back.
+     */
+    fun restartIMSIf(mayReset: () -> Boolean): Future<Boolean> =
+        submitWork {
+            try {
+                resetImsNow(mayReset) != null
+            } catch (e: Throwable) {
+                Log.e(TAG, "resetIms failed", e)
+                false
+            }
+        }
+
+    /**
      * Applies all settings from [settings] in a single carrier config override call and,
      * once that write is confirmed, restarts IMS registration. The returned future completes
-     * with the write's real outcome; [AutoApplyWorker] retries on failure.
+     * with the write's real outcome; [AutoApplyWorker] retries on failure. [mayReset]: see
+     * [resetImsNow]; a reset it holds back is reported as [BrokerResult.resetDeferred].
      */
-    fun applyAllSettings(settings: SubscriptionSettings): Future<BrokerResult> {
+    fun applyAllSettings(
+        settings: SubscriptionSettings,
+        mayReset: () -> Boolean = { true },
+    ): Future<BrokerResult> {
         Log.d(TAG, "applyAllSettings for subId=$subscriptionId")
         val bundle = Bundle()
         putImsExtras(bundle, buildSettingsConfig(settings, Build.VERSION.SDK_INT))
@@ -536,7 +567,8 @@ class SubscriptionModer(
             }
             if (result.ok) {
                 try {
-                    result = result.copy(resetWaitMs = resetImsNow())
+                    val waited = resetImsNow(mayReset)
+                    result = result.copy(resetWaitMs = waited ?: 0, resetDeferred = waited == null)
                 } catch (e: Throwable) {
                     // The config is in place; a failed reset only delays re-registration.
                     Log.e(TAG, "resetIms after apply failed", e)
