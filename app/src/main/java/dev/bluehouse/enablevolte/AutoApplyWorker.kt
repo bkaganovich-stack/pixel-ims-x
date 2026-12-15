@@ -159,8 +159,16 @@ class AutoApplyWorker(
                 continue
             }
             val moder = SubscriptionModer(applicationContext, sub.subscriptionId)
-            val reset = withContext(Dispatchers.IO) { moder.restartIMSIf { mayReset(slot, repo) }.get() }
-            if (deferred) return
+            // The config already matches, so nothing later would reset IMS instead: try again
+            // here. Not forever, and not by failing the run: a reset that keeps failing has
+            // never been reported as a failed auto-apply.
+            var reset = false
+            for (attempt in 1..PENDING_RESTART_ATTEMPTS) {
+                reset = withContext(Dispatchers.IO) { moder.restartIMSIf { mayReset(slot, repo) }.get() }
+                if (deferred) return
+                if (reset) break
+                if (attempt < PENDING_RESTART_ATTEMPTS) delay(PENDING_RESTART_RETRY_MS)
+            }
             repo.clearPendingImsRestart(slot)
             BootLog.append(applicationContext, WORKER_TAG, "slot $slot: IMS ${if (reset) "restarted" else "restart FAILED"} after the call")
         }
@@ -423,6 +431,8 @@ class AutoApplyWorker(
         private const val AFTER_CALL_WORK_NAME = "auto-apply-after-call"
         private const val KEY_AFTER_CALL = "after_call"
         private const val AFTER_CALL_DELAY_S = 60L
+        private const val PENDING_RESTART_ATTEMPTS = 3
+        private const val PENDING_RESTART_RETRY_MS = 5_000L
         private val runLock = Mutex()
         private const val SHIZUKU_WAIT_MS = 60_000L
         private const val IMS_DROP_WAIT_MS = 10_000L
