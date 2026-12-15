@@ -36,6 +36,7 @@ private const val BROKER_TIMEOUT_MS = 20_000L
  * [SubscriptionModer.applyAllSettings] only: the keys the write changed, the keys that did
  * not read back as written, and how long the IMS reset after it waited because of an earlier
  * reset (the short settle after the write itself is left out).
+ * [resetDeferred]: the config was written, but the IMS reset after it was held back by a call.
  * A mismatch leaves [ok] true, since retrying a write the platform rewrites would loop forever.
  */
 data class BrokerResult(
@@ -44,6 +45,7 @@ data class BrokerResult(
     val changed: List<KeyChange> = emptyList(),
     val mismatched: List<KeyChange> = emptyList(),
     val resetWaitMs: Long = 0,
+    val resetDeferred: Boolean = false,
 ) {
     companion object {
         val OK = BrokerResult(true)

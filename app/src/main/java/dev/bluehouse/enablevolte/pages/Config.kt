@@ -36,10 +36,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import dev.bluehouse.enablevolte.AutoApplyNotifier
+import dev.bluehouse.enablevolte.AutoApplyWorker
 import dev.bluehouse.enablevolte.BindingDecision
+import dev.bluehouse.enablevolte.CallStateReader
 import dev.bluehouse.enablevolte.CarrierModer
 import dev.bluehouse.enablevolte.ImsStack
 import dev.bluehouse.enablevolte.ImsStackDetector
+import dev.bluehouse.enablevolte.InCallDecision
 import dev.bluehouse.enablevolte.R
 import dev.bluehouse.enablevolte.SettingsRepository
 import dev.bluehouse.enablevolte.ShizukuStatus
@@ -57,6 +60,7 @@ import dev.bluehouse.enablevolte.components.UserAgentPropertyView
 import dev.bluehouse.enablevolte.configDiagnosticsRoute
 import dev.bluehouse.enablevolte.configDumpRoute
 import dev.bluehouse.enablevolte.configEditRoute
+import dev.bluehouse.enablevolte.inCallDecision
 import dev.bluehouse.enablevolte.resolveSim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -293,12 +297,20 @@ fun Config(
     // and backs off between retries. loadFlags() snapshots whatever the system reports into
     // the saved settings, so reading first would replace the user's settings with carrier
     // defaults — and auto-apply would then faithfully "restore" those. Put them back first.
-    fun restorePendingSettings() {
+    // In a call the IMS restart waits for its end, as in AutoApplyWorker: opening a screen must
+    // not drop the call. The write itself cannot wait, for the reason above.
+    suspend fun restorePendingSettings() {
         if (!repo.autoApplyEnabled || !repo.needsApply()) return
         if (storageSlot < 0 || awaitsChoice) return
         val saved = repo.loadSlotSettings(storageSlot) ?: return
         if (!moder.matchesSettings(saved)) {
-            val result = moder.applyAllSettings(saved).get()
+            val mayReset = {
+                val idle = inCallDecision(CallStateReader(context).read()) == InCallDecision.PROCEED
+                if (!idle) repo.markPendingImsRestart(simSlotIndex)
+                idle
+            }
+            val result = moder.applyAllSettings(saved, mayReset).get()
+            if (result.resetDeferred) AutoApplyWorker.enqueueAfterCall(context)
             Log.i(TAG, "restored pending settings from slot $storageSlot before reading: ok=${result.ok} ${result.error ?: ""}")
             moder.reportApply(simSlotIndex, result)
         }
