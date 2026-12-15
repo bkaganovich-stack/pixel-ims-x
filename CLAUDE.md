@@ -41,7 +41,7 @@ The release build runs R8 (`minifyEnabled`, `shrinkResources`) with `-dontobfusc
 Every release goes out through the release gate (see CI/CD). It runs forced bytecode verification on the signed APK on an emulator before publishing. The phone check in section 0 of `docs/plans/2026-12-04-2.2.0-device-checklist.md` still applies. 2.3.0 shipped a `VerifyError` at launch: `fuel-json` bundled `org.json:json`, R8 optimized against that copy, and Android loads its own `org.json`. Never let a dependency bundle a copy of a platform package.
 
 ### Testing
-JVM unit tests live in `app/src/test/` (25 suites, 206 tests) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset), the per-screen carrier config snapshot, the color mode choice, release tag parsing, the once-per-process hidden API grant, the crash report (which exits it shows, redaction of numbers and e-mail), clearing another card's overrides left on a slot, what the Quick Settings tiles show and the golden set of keys applyAllSettings writes. Run them with `./gradlew testDebugUnitTest`.
+JVM unit tests live in `app/src/test/` (27 suites, 223 tests) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset), the per-screen carrier config snapshot, the color mode choice, release tag parsing, the once-per-process hidden API grant, the crash report (which exits it shows, redaction of numbers and e-mail), clearing another card's overrides left on a slot, what the Quick Settings tiles show, whether the phone is in a call and when to look again, the Backup calling status and the golden set of keys applyAllSettings writes. Run them with `./gradlew testDebugUnitTest`.
 
 Telephony behaviour is still checked by hand on a device:
 - Installing the APK on a Tensor Pixel device
@@ -101,6 +101,12 @@ The app primarily modifies these `CarrierConfigManager` keys:
 
 ### Quick Settings Tiles
 `VoLTEConfigToggleQSTileService` and `IMSStatusQSTileService` (one class per SIM) extend `SimTileService` (`QsTiles.kt`); what a tile shows is decided by the pure `QsTileModel.kt`. Checked on a Pixel 11 (Android 17): SystemUI did not start non-active tiles when the shade opened and ignored `requestListeningState` from them, and the app's process is frozen once the shade closes. So the tiles are `ACTIVE_TILE`, the app asks for refreshes (`QsTiles.requestRefresh`: carrier config change, auto-apply, the Home IMS read, `AlarmManager` through `TileRefreshReceiver`), and a write or an IMS restart started by a tap is kept as a timestamp and judged when a tile is read, never waited on with a timer.
+
+### Calls and Auto-apply
+Nothing the app does by itself may disturb a call. `CallState.kt` reads the call state (`ITelecomService.isInCall`, `ITelephony.getCallStateForSubscription` as a fallback, then emergency callback mode, which counts as a call); an unreadable state does not block. `AutoApplyWorker` checks it before each SIM and before each IMS reset, and in a call queues the unique work `auto-apply-after-call`. The SIM screen writes at once and only puts the IMS reset off. Any new path that resets IMS without a direct tap goes through the `mayReset` check.
+
+### Backup Calling Flag
+Since Android 15 the Pixel settings overwrite the per-SIM Backup calling flag with the state of "Automatic data switching" whenever a SIM page opens (two SIMs). `BackupCalling.kt` decides when to show the hint. The app never changes the data switching setting itself.
 
 ### Interface Caching
 The `Moder` class implements `loadCachedInterface()` to cache Binder interfaces and avoid repeated service lookups, improving performance.

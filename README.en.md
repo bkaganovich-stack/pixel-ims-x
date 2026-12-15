@@ -236,6 +236,16 @@ Some carriers require VoLTE to be provisioned separately, and the phone keeps it
 * Until you tap a switch, the carrier's value applies (labelled "Carrier's value"). **Reset all settings** returns all of them to the carrier's values. **Hide advanced settings** hides the section again, as long as none of them is set by you.
 </details>
 
+<details>
+<summary><b>9. Backup calling turns itself off</b></summary>
+<br>
+
+Since Android 15 the Pixel settings tie Backup calling to automatic switching of mobile data. With two active SIMs and the switching off, Android turns Backup calling off on both cards as soon as you open the list of SIMs or a SIM page in the phone's settings.
+* To keep Backup calling on, turn on **Settings → Network & internet → SIMs → Automatic data switching**. The button under the Backup calling switch in Pixel IMS X opens that screen.
+* Note that with this setting the phone may use mobile data on the other SIM, charged under that SIM's plan.
+* If you don't want automatic switching, auto-apply turns Backup calling back on the next time it runs, until the SIM settings are opened again. The log then says "backup calling flag was reset by system settings". Pixel IMS X never turns automatic switching on by itself.
+</details>
+
 ---
 
 ## 🧩 What this fork adds and building from source
@@ -261,6 +271,7 @@ This fork is based on the Android 16 QPR2 Beta 3 fix branch by [tdrkDev](https:/
 * **Complete Japanese and Chinese** (2.3.4) — the strings that were still in English are translated: auto-apply, the settings file, the boot log and the auto-apply notification.
 * **Advanced VoLTE settings, crash reports and leftover overrides after a SIM swap** (2.4.0) — for carriers that require VoLTE to be provisioned separately there are hidden **Advanced VoLTE settings**: tap the version number on the **Home** tab 7 times to show them, see [FAQ, question 8](#-troubleshooting-faq). If the app crashed or stopped responding, the **Home** tab shows a card with **Share report**: you send the report yourself, and phone numbers, ICCID, IMSI and e-mail addresses in it are masked (Android 11+). If you insert another SIM card or switch the eSIM profile without a reboot and the new card has no settings, auto-apply clears the overrides written for the previous card from its slot: the system keeps them per slot, not per card.
 * **Clearer Quick Settings tiles** (2.4.1) — the **VoLTE · SIM N** and **IMS · SIM N** tiles have their own icon for on, off and unknown (a slashed handset, an antenna with a cross, a question mark), so the state is visible even on a compact tile. A tap on the VoLTE tile shows the new value with *Applying…* at once, then what the system accepted, and saves it to the card's settings, so auto-apply keeps it after a reboot. A tap on the IMS tile restarts IMS and shows *Restarting…* until registration is back, at most 30 seconds. On Android 17 the tiles used to keep a state drawn long ago; now the app refreshes them whenever the settings change, see [Troubleshooting](docs/troubleshooting.en.md#quick-settings-tiles-241).
+* **Auto-apply keeps off a call, a hint about Backup calling** (2.4.2) — if the phone is in a call (VoLTE, Wi-Fi calling or a regular one), auto-apply waits for it to end and only then writes the settings and restarts IMS. The SIM screen writes the settings at once and puts the IMS restart off until the call ends. Emergency callback mode counts as a call. If Android is going to turn **Backup calling** off by itself, a hint with a button to the SIM settings appears under the switch, see [FAQ, question 9](#-troubleshooting-faq).
 
 ### Building from source
 
