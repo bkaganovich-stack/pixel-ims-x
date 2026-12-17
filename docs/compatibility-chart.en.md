@@ -140,3 +140,7 @@ On AOSP ImsStack, two IMS resets of one slot less than about a second apart brea
 | ----------------------------- | ------------- | ------------------------------ | ------------------------------ | -------------------------------------------------- | ----- |
 | Pixel 10 Pro XL               | Shannon       | Kept, auto-apply waits         | ?                              | Stays on (one SIM)                                 | `CP4A.261205.008.B3`, Android 17, 2026-12-15, one SIM. Test build over 2.3.4: `dumpsys carrier_config` overrides are identical before and after. The config already matched, so nothing had to be written after the call. |
 | Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack | Kept, applied after the call   | Kept, applied after the call   | Turned off with automatic data switching off, stays on with it on (two SIMs) | Pixel 11 Pro XL, `CP4A.261205.008.B2`, Android 17, 2026-12-15, two SIMs (physical and eSIM). Nothing is written and IMS is not restarted during the call. After it IMS registers again in 6 s and SMS is sent. The hint and its button work, and the hint goes away with the switching on. The signed 2.4.2 installs over 2.4.1 with identical `dumpsys carrier_config` overrides; export, reset, import and the VoLTE tile work. Emergency callback mode is not checked on a device. |
+
+### 2.4.3
+
+2.4.3 only changes the update check (pre-releases are no longer offered), so the 2.4.2 table above still applies.
