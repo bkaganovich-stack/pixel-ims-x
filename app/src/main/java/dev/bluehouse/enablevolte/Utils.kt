@@ -125,8 +125,14 @@ fun releaseUrl(tag: String) = "https://github.com/$GITHUB_REPO/releases/tag/$tag
  */
 fun parseReleaseTag(tag: String): SemVer? = SemVer.parseOrNull(tag.removePrefix("v"))
 
+/**
+ * Hands the tag of the latest stable release to [handler], or "0.0.0" if it cannot be read.
+ *
+ * `releases/latest` leaves out pre-releases and drafts. The plain `releases` list does not:
+ * up to 2.4.2 the app read its first entry and offered pre-releases to everyone.
+ */
 fun getLatestAppVersion(handler: (String) -> Unit) {
-    "https://api.github.com/repos/$GITHUB_REPO/releases"
+    "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
         .httpGet()
         .header("X-GitHub-Api-Version", "2022-11-28")
         .responseJson { _, _, result ->
@@ -139,8 +145,7 @@ fun getLatestAppVersion(handler: (String) -> Unit) {
                         handler(
                             result
                                 .get()
-                                .array()
-                                .getJSONObject(0)
+                                .obj()
                                 .getString("tag_name"),
                         )
                     } catch (e: java.lang.Exception) {
