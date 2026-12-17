@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.bkaganovich_stack.pixelimsx"
         minSdk = 28
         targetSdk = 36
-        versionCode = 37
-        versionName = "2.4.2"
+        versionCode = 38
+        versionName = "2.4.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
