@@ -144,3 +144,12 @@ On AOSP ImsStack, two IMS resets of one slot less than about a second apart brea
 ### 2.4.3
 
 2.4.3 only changes the update check (pre-releases are no longer offered), so the 2.4.2 table above still applies.
+
+### 2.4.4
+
+2.4.4 changes auto-apply after a reboot and the VoLTE status on **Home**. `?` means not checked yet. Please report results with the model and Android build.
+
+| Model                         | IMS stack     | Late Shizuku start           | Both SIMs after a reboot | VoLTE status on Home | Notes |
+| ----------------------------- | ------------- | ---------------------------- | ------------------------ | -------------------- | ----- |
+| Pixel 6 – 10 (all variants)   | Shannon       | ?                            | ?                        | ?                    | Also not checked: VoLTE calls after a reboot with only **Keep VoLTE on after reboot**. |
+| Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack | Applied within 3 s, 43 s before the next retry | Within 4 s of each other (31 s before) | Yes, over Wi-Fi and unregistered | Pixel 11 Pro XL, `CP4A.261205.008.B2`, Android 17, 2026-12-31, two SIMs, test build of the same code. The signed 2.4.4 installs over it with identical `dumpsys carrier_config` overrides. On MTS, `carrier_volte_available_bool` alone is enough for VoLTE calls. Not checked: revoking and granting the Shizuku permission again, restoring the original opt-in. |
