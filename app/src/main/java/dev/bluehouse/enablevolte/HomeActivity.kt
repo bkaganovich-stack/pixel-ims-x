@@ -179,6 +179,8 @@ fun PixelIMSApp(
     fun onShizukuGranted() {
         Log.d(dev.bluehouse.enablevolte.pages.TAG, "Shizuku granted")
         shizukuGranted = true
+        // The grant may come long after boot, with auto-apply waiting out a backoff.
+        AutoApplyWorker.enqueueWhenReady(context)
         reloadSubscriptions()
     }
 

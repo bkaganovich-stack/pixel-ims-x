@@ -11,10 +11,16 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.await
 import androidx.work.workDataOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -81,7 +87,7 @@ class AutoApplyWorker(
 
         return try {
             runPendingRestarts(repo)
-            val applied = applySettings(repo)
+            val applied = coroutineScope { applySettings(repo, this) }
             if (deferred) {
                 // Not markApplied(): the next trigger must look again even if the queued
                 // check gets lost.
@@ -220,8 +226,14 @@ class AutoApplyWorker(
     /**
      * Applies saved settings to every active subscription, skipping ones already correct.
      * Throws if any write failed, so the run is retried and not marked as applied.
+     *
+     * The registration checks run in [watchScope], next to the writes: they only feed the boot
+     * log and take up to 40 s each, and a SIM must not wait that long for the one before it.
      */
-    private suspend fun applySettings(repo: SettingsRepository): Int {
+    private suspend fun applySettings(
+        repo: SettingsRepository,
+        watchScope: CoroutineScope,
+    ): Int {
         BootLog.append(applicationContext, WORKER_TAG, "IMS stack: ${ImsStackDetector.get(applicationContext)}")
         val subscriptions =
             CarrierModer(applicationContext).activeSubscriptions { subId ->
@@ -235,10 +247,11 @@ class AutoApplyWorker(
         var applied = 0
         var notAccepted = 0
         val failures = mutableListOf<String>()
+        val watches = mutableListOf<Job>()
         for (sim in resolveSims(applicationContext, repo, subscriptions)) {
             val moder = SubscriptionModer(applicationContext, sim.subscriptionId)
             val slotIndex = sim.slot
-            // Again for every SIM: the registration check of the one before takes up to 40 s.
+            // Again for every SIM: a call may have started while the one before was written.
             if (deferred || inCall()) {
                 deferred = true
                 break
@@ -277,7 +290,7 @@ class AutoApplyWorker(
             if (result.resetDeferred) {
                 BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: applied, the IMS restart waits for the call to end")
             } else if (settings.voLTEEnabled || settings.voWiFiEnabled) {
-                logImsRegistration(moder, slotIndex)
+                watches += watchScope.launch(Dispatchers.IO) { logImsRegistration(moder, slotIndex) }
             }
         }
         if (notAccepted > 0) {
@@ -285,6 +298,7 @@ class AutoApplyWorker(
         } else if (applied > 0) {
             AutoApplyNotifier.cancelNotAccepted(applicationContext)
         }
+        watches.joinAll()
         if (failures.isNotEmpty()) throw IllegalStateException(failures.joinToString("; "))
         return applied
     }
@@ -368,7 +382,8 @@ class AutoApplyWorker(
     /**
      * Re-sets the VoIMS opt-in if the user wants persistent VoLTE and it is off (a new SIM,
      * or another tool cleared it). Only ever turns it on: switching it off is an explicit
-     * user action, never something a background re-apply should do.
+     * user action, never something a background re-apply should do. On an IMS stack that
+     * ignores the opt-in it is neither set nor cleared.
      * Returns a failure description, or null.
      */
     private suspend fun ensurePersistentVoLTE(
@@ -386,6 +401,10 @@ class AutoApplyWorker(
             }
         if (alreadyOn) return null
         val result = withContext(Dispatchers.IO) { moder.setPersistentVoLTE(true, repo).get() }
+        if (result.unsupported) {
+            BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: persistent VoLTE has no effect on this IMS stack, not set")
+            return null
+        }
         BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: persistent VoLTE re-enabled, ok=${result.ok} ${result.error ?: ""}")
         return if (result.ok) null else "slot $slotIndex persistent VoLTE: ${result.error}"
     }
@@ -425,7 +444,7 @@ class AutoApplyWorker(
             } == true
         val seconds = (System.currentTimeMillis() - start) / 1000
         if (back) {
-            BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: IMS re-registered ${seconds}s after reset")
+            BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: IMS re-registered over ${imsTechName(moder.imsRegistrationTech) ?: "?"} ${seconds}s after reset")
         } else {
             BootLog.append(applicationContext, WORKER_TAG, "slot $slotIndex: IMS not registered ${seconds}s after reset (config is applied)")
         }
@@ -439,6 +458,7 @@ class AutoApplyWorker(
         private const val PENDING_RESTART_ATTEMPTS = 3
         private const val PENDING_RESTART_RETRY_MS = 5_000L
         private val runLock = Mutex()
+        private val readyLock = Mutex()
         private const val SHIZUKU_WAIT_MS = 60_000L
         private const val IMS_DROP_WAIT_MS = 10_000L
         private const val IMS_WAIT_MS = 30_000L
@@ -451,15 +471,48 @@ class AutoApplyWorker(
          * already waiting on Shizuku and restart its backoff from zero.
          */
         fun enqueue(context: Context) {
-            val request =
-                OneTimeWorkRequestBuilder<AutoApplyWorker>()
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                    .build()
-
             WorkManager
                 .getInstance(context)
-                .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+                .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, newRequest())
         }
+
+        /**
+         * Queues a re-apply once Shizuku is running and allowed, if this boot still needs one.
+         * Unlike [enqueue] it replaces a run waiting out its backoff: that wait doubles with
+         * every failure, up to 5 hours, so a Shizuku started late would otherwise leave the
+         * phone without VoLTE for as long again.
+         */
+        fun enqueueWhenReady(context: Context) {
+            val app = context.applicationContext
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val repo = SettingsRepository(app)
+                    if (!repo.autoApplyEnabled || !repo.needsApply()) return@launch
+                    if (!isShizukuPermissionGranted()) {
+                        enqueue(app)
+                        return@launch
+                    }
+                    // One at a time: the binder and the grant can arrive together, and the
+                    // second must see the run the first one started instead of replacing it.
+                    readyLock.withLock {
+                        val workManager = WorkManager.getInstance(app)
+                        val states = workManager.getWorkInfosForUniqueWorkFlow(WORK_NAME).first().map { it.state }
+                        workManager.enqueueUniqueWork(WORK_NAME, readyPolicy(states), newRequest()).await()
+                    }
+                } catch (e: Exception) {
+                    BootLog.appendError(app, WORKER_TAG, "could not queue auto-apply", e)
+                }
+            }
+        }
+
+        /** A run in progress waits for Shizuku itself; anything else gives way to a new run. */
+        internal fun readyPolicy(states: List<WorkInfo.State>): ExistingWorkPolicy =
+            if (WorkInfo.State.RUNNING in states) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
+
+        private fun newRequest() =
+            OneTimeWorkRequestBuilder<AutoApplyWorker>()
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
 
         /**
          * Queues a look at the call state in [AFTER_CALL_DELAY_S], unless one is queued

@@ -37,6 +37,7 @@ private const val BROKER_TIMEOUT_MS = 20_000L
  * not read back as written, and how long the IMS reset after it waited because of an earlier
  * reset (the short settle after the write itself is left out).
  * [resetDeferred]: the config was written, but the IMS reset after it was held back by a call.
+ * [unsupported]: nothing was written, because the setting has no effect on this phone. Never [ok].
  * A mismatch leaves [ok] true, since retrying a write the platform rewrites would loop forever.
  */
 data class BrokerResult(
@@ -46,9 +47,11 @@ data class BrokerResult(
     val mismatched: List<KeyChange> = emptyList(),
     val resetWaitMs: Long = 0,
     val resetDeferred: Boolean = false,
+    val unsupported: Boolean = false,
 ) {
     companion object {
         val OK = BrokerResult(true)
+        val UNSUPPORTED = BrokerResult(false, "not supported by this phone's IMS stack", unsupported = true)
     }
 }
 

@@ -60,6 +60,8 @@ import dev.bluehouse.enablevolte.SettingsRepository
 import dev.bluehouse.enablevolte.ShizukuStatus
 import dev.bluehouse.enablevolte.SubscriptionModer
 import dev.bluehouse.enablevolte.SubscriptionSettings
+import dev.bluehouse.enablevolte.VoLteCalls
+import dev.bluehouse.enablevolte.VoLteStatus
 import dev.bluehouse.enablevolte.checkShizukuPermission
 import dev.bluehouse.enablevolte.components.BooleanPropertyView
 import dev.bluehouse.enablevolte.components.ClickablePropertyView
@@ -71,6 +73,7 @@ import dev.bluehouse.enablevolte.getLatestAppVersion
 import dev.bluehouse.enablevolte.migration.LegacyMigration
 import dev.bluehouse.enablevolte.parseReleaseTag
 import dev.bluehouse.enablevolte.releaseUrl
+import dev.bluehouse.enablevolte.imsTechName
 import dev.bluehouse.enablevolte.resolveSims
 import dev.bluehouse.enablevolte.ui.theme.supportsDynamicColor
 import dev.bluehouse.enablevolte.uniqueName
@@ -118,7 +121,7 @@ fun Home(
     }
 
     // By subId; a SIM missing from the map (not checked yet, or the check failed) shows "Unknown".
-    var isIMSRegistered by remember { mutableStateOf(mapOf<Int, Boolean?>()) }
+    var voLteStatus by remember { mutableStateOf(mapOf<Int, VoLteStatus>()) }
     var conflicts by remember { mutableStateOf(listOf<ConflictDetector.Conflict>()) }
     var newerVersion by rememberSaveable { mutableStateOf("") }
 
@@ -175,19 +178,13 @@ fun Home(
     suspend fun refreshImsStatus(sims: List<SubscriptionInfo>) {
         deviceIMSEnabled = carrierModer.deviceSupportsIMS
         if (sims.isEmpty() || !deviceIMSEnabled) {
-            isIMSRegistered = mapOf()
+            voLteStatus = mapOf()
             return
         }
-        isIMSRegistered =
+        voLteStatus =
             withContext(Dispatchers.IO) {
                 sims.associate { sim ->
-                    sim.subscriptionId to
-                        try {
-                            SubscriptionModer(context, sim.subscriptionId).isIMSRegistered
-                        } catch (e: IllegalStateException) {
-                            Log.w(TAG, "Could not read IMS status of sub ${sim.subscriptionId}", e)
-                            null
-                        }
+                    sim.subscriptionId to SubscriptionModer(context, sim.subscriptionId).readVoLteStatus()
                 }
             }
         // The IMS tiles show the same thing; let them read it too.
@@ -353,10 +350,11 @@ fun Home(
                                 val result = moder.applyAllSettings(imported).get()
                                 if (!result.ok) failed++
                                 moder.reportApply(sim.slot, result)
-                                if (imported.persistentVoLTE && VERSION.SDK_INT >= VERSION_CODES.S &&
-                                    !moder.setPersistentVoLTE(true, repo).get().ok
-                                ) {
-                                    failed++
+                                if (imported.persistentVoLTE && VERSION.SDK_INT >= VERSION_CODES.S) {
+                                    val optIn = moder.setPersistentVoLTE(true, repo).get()
+                                    // A file from another phone may ask for what this one cannot do.
+                                    if (!optIn.ok && !optIn.unsupported) failed++
+                                    Log.i(TAG, "persistent VoLTE from the file: ok=${optIn.ok} unsupported=${optIn.unsupported}")
                                 }
                                 Log.d(TAG, "Applied imported settings for slot $slot: ok=${result.ok} ${result.error ?: ""}")
                             }
@@ -564,15 +562,19 @@ fun Home(
         BooleanPropertyView(label = stringResource(R.string.volte_supported_by_device), toggled = deviceIMSEnabled)
 
         for (sim in subscriptions) {
-            // null (not loaded yet, or no IMS check variant works on this build) renders as "Unknown"
-            val isRegistered = isIMSRegistered[sim.subscriptionId]
+            // Three separate facts; null (not loaded yet or unreadable) renders as "Unknown".
+            val status = voLteStatus[sim.subscriptionId] ?: VoLteStatus()
             HeaderText(text = stringResource(R.string.ims_status_for, sim.uniqueName))
+            BooleanPropertyView(label = stringResource(R.string.volte_in_config), toggled = status.allowedByConfig)
             BooleanPropertyView(
                 label = stringResource(R.string.ims_status),
-                toggled = isRegistered,
-                trueLabel = stringResource(R.string.registered),
+                toggled = status.imsRegistered,
+                trueLabel =
+                    imsTechName(status.imsTech)?.let { stringResource(R.string.registered_over, it) }
+                        ?: stringResource(R.string.registered),
                 falseLabel = stringResource(R.string.unregistered),
             )
+            ClickablePropertyView(label = stringResource(R.string.volte_calls), value = voLteCallsLabel(status.calls)?.let { stringResource(it) })
         }
 
         // The old Pixel IMS has its own section above while it is installed.
@@ -710,3 +712,14 @@ fun Home(
         )
     }
 }
+
+/** Null renders as "Unknown". */
+private fun voLteCallsLabel(calls: VoLteCalls): Int? =
+    when (calls) {
+        VoLteCalls.AVAILABLE -> R.string.volte_calls_available
+        VoLteCalls.NO_VOICE -> R.string.volte_calls_no_voice
+        VoLteCalls.IMS_ON_WIFI -> R.string.volte_calls_on_wifi
+        VoLteCalls.IMS_ON_5G -> R.string.volte_calls_on_5g
+        VoLteCalls.NOT_REGISTERED -> R.string.volte_calls_not_registered
+        VoLteCalls.UNKNOWN -> null
+    }

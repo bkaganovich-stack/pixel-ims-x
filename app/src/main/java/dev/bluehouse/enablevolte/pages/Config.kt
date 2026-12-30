@@ -43,6 +43,8 @@ import dev.bluehouse.enablevolte.CarrierModer
 import dev.bluehouse.enablevolte.ImsStack
 import dev.bluehouse.enablevolte.ImsStackDetector
 import dev.bluehouse.enablevolte.InCallDecision
+import dev.bluehouse.enablevolte.PersistentVoLteControl
+import dev.bluehouse.enablevolte.PersistentVoLteSupport
 import dev.bluehouse.enablevolte.R
 import dev.bluehouse.enablevolte.SettingsRepository
 import dev.bluehouse.enablevolte.ShizukuStatus
@@ -61,6 +63,8 @@ import dev.bluehouse.enablevolte.configDiagnosticsRoute
 import dev.bluehouse.enablevolte.configDumpRoute
 import dev.bluehouse.enablevolte.configEditRoute
 import dev.bluehouse.enablevolte.inCallDecision
+import dev.bluehouse.enablevolte.persistentVoLteControl
+import dev.bluehouse.enablevolte.persistentVoLteSupport
 import dev.bluehouse.enablevolte.resolveSim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -127,6 +131,8 @@ fun Config(
     var advancedShown by rememberSaveable { mutableStateOf(repo.advancedSettingsShown) }
     var liveVoWifiOnByDefault by rememberSaveable { mutableStateOf(false) }
     val isShannon = remember { ImsStackDetector.get(context) == ImsStack.SHANNON }
+    val optInSupport = remember { ImsStackDetector.get(context).persistentVoLteSupport }
+    var canRestoreOptIn by rememberSaveable { mutableStateOf(false) }
     var loading by rememberSaveable { mutableStateOf(true) }
     var simSlotIndex by rememberSaveable { mutableIntStateOf(-1) }
 
@@ -263,6 +269,7 @@ fun Config(
                     Log.w(TAG, "Could not read VoIMS opt-in", e)
                     false
                 }
+            canRestoreOptIn = optInSupport == PersistentVoLteSupport.UNSUPPORTED && persistentVoLTE && moder.canRestoreOriginalOptIn(repo)
             voNREnabled = VERSION.SDK_INT >= VERSION_CODES.UPSIDE_DOWN_CAKE && moder.isVoNrConfigEnabled
             nrSAEnabled = VERSION.SDK_INT >= VERSION_CODES.S && moder.isNRConfigEnabled
             crossSIMEnabled = moder.isCrossSIMConfigEnabled
@@ -411,36 +418,66 @@ fun Config(
                 saveCurrentSettings()
             }
 
-            BooleanPropertyView(
-                label = stringResource(R.string.persistent_volte),
-                toggled = persistentVoLTE,
-                minSdk = VERSION_CODES.S,
+            // Runs an opt-in change, then shows what the system actually holds, whether or not it worked.
+            fun changeOptIn(
+                target: Boolean,
+                change: () -> Unit,
             ) {
-                if (VERSION.SDK_INT >= VERSION_CODES.S) {
-                    val target = !persistentVoLTE
-                    persistentVoLTE = target
-                    scope.launch(Dispatchers.IO) {
-                        moder.setPersistentVoLTE(target, repo).get()
-                        // Show what the system actually holds now, whether or not it worked.
-                        val actual =
-                            try {
-                                moder.isVoImsOptInEnabled
-                            } catch (e: Exception) {
-                                target
-                            }
-                        withContext(Dispatchers.Main) {
-                            persistentVoLTE = actual
-                            saveCurrentSettings()
+                persistentVoLTE = target
+                scope.launch(Dispatchers.IO) {
+                    change()
+                    val actual =
+                        try {
+                            VERSION.SDK_INT >= VERSION_CODES.S && moder.isVoImsOptInEnabled
+                        } catch (e: Exception) {
+                            target
                         }
+                    withContext(Dispatchers.Main) {
+                        persistentVoLTE = actual
+                        saveCurrentSettings()
                     }
                 }
             }
+
+            val optInControl = persistentVoLteControl(optInSupport, persistentVoLTE, canRestoreOptIn)
+            when (optInControl) {
+                PersistentVoLteControl.SWITCH, PersistentVoLteControl.TURN_OFF ->
+                    BooleanPropertyView(
+                        label = stringResource(R.string.persistent_volte),
+                        toggled = persistentVoLTE,
+                        minSdk = VERSION_CODES.S,
+                    ) {
+                        if (VERSION.SDK_INT >= VERSION_CODES.S) {
+                            val target = !persistentVoLTE
+                            changeOptIn(target) { moder.setPersistentVoLTE(target, repo).get() }
+                        }
+                    }
+                PersistentVoLteControl.RESTORE_ORIGINAL ->
+                    ClickablePropertyView(
+                        label = stringResource(R.string.persistent_volte_restore),
+                        value = stringResource(R.string.persistent_volte_restore_description),
+                    ) {
+                        if (VERSION.SDK_INT >= VERSION_CODES.S) changeOptIn(false) { moder.restoreOriginalOptIn(repo).get() }
+                    }
+                PersistentVoLteControl.NONE -> Unit
+            }
             Text(
-                text = stringResource(R.string.persistent_volte_hint),
+                text =
+                    stringResource(
+                        when (optInSupport) {
+                            PersistentVoLteSupport.EXPECTED -> R.string.persistent_volte_hint
+                            PersistentVoLteSupport.UNKNOWN -> R.string.persistent_volte_unknown
+                            PersistentVoLteSupport.UNSUPPORTED ->
+                                if (optInControl == PersistentVoLteControl.TURN_OFF) {
+                                    R.string.persistent_volte_no_effect
+                                } else {
+                                    R.string.persistent_volte_unsupported
+                                }
+                        },
+                    ),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.outline,
             )
-
 
             BooleanPropertyView(
                 label = stringResource(R.string.enable_vonr),
