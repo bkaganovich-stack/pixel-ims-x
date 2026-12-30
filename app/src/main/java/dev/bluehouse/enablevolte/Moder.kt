@@ -18,6 +18,8 @@ import android.telephony.SubscriptionInfo
 import android.telephony.TelephonyFrameworkInitializer
 import android.telephony.TelephonyManager
 import android.telephony.ims.ProvisioningManager
+import android.telephony.ims.feature.MmTelFeature
+import android.telephony.ims.stub.ImsRegistrationImplBase
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.RequiresApi
@@ -854,14 +856,53 @@ class SubscriptionModer(
                 null
             }
 
+    /**
+     * Whether MMTEL voice is available over LTE right now, or null when unreadable. False also
+     * while IMS is registered over Wi-Fi: the platform answers for the current transport only.
+     */
+    val isVoiceOverLteAvailable: Boolean?
+        get() =
+            try {
+                this.loadCachedInterface { telephony }.isAvailable(
+                    subscriptionId,
+                    MmTelFeature.MmTelCapabilities.CAPABILITY_TYPE_VOICE,
+                    ImsRegistrationImplBase.REGISTRATION_TECH_LTE,
+                )
+            } catch (e: Throwable) {
+                Log.w(TAG, "isAvailable(voice, LTE) failed", e)
+                null
+            }
+
+    /** Carrier config, IMS registration and voice over LTE, each read on its own. */
+    fun readVoLteStatus(): VoLteStatus =
+        VoLteStatus(
+            allowedByConfig =
+                try {
+                    isVoLteConfigEnabled
+                } catch (e: Exception) {
+                    Log.w(TAG, "VoLTE config unreadable", e)
+                    null
+                },
+            imsRegistered =
+                try {
+                    isIMSRegistered
+                } catch (e: IllegalStateException) {
+                    Log.w(TAG, "IMS registration unreadable", e)
+                    null
+                },
+            imsTech = imsRegistrationTech,
+            voiceOverLte = isVoiceOverLteAvailable,
+        )
+
     // ── Persistent VoLTE (VoIMS opt-in) ──────────────────────────────────────
     //
     // Carrier config overrides are held in memory and vanish on reboot. The VoIMS opt-in
     // flag is not: it is a column of the subscription database, and
     // ImsManager.isVolteEnabledByPlatform() returns true for it before it even looks at
-    // carrier_volte_available_bool. So with it set, VoLTE is back as soon as the phone
-    // boots, without waiting for Shizuku. It covers VoLTE only; VoNR, VoWiFi and 5G SA
-    // still come from the carrier config overrides.
+    // carrier_volte_available_bool. So with it set, the framework offers VoLTE as soon as
+    // the phone boots, without waiting for Shizuku. The IMS service has to agree, and AOSP
+    // ImsStack (Pixel 11) does not, see [PersistentVoLteSupport]. It covers VoLTE only; VoNR,
+    // VoWiFi and 5G SA still come from the carrier config overrides.
 
     private fun rawSubscriptionProperty(column: String): Int? =
         this
@@ -926,13 +967,16 @@ class SubscriptionModer(
      * sets the opt-in and switches the user-facing VoLTE setting on — the opt-in alone
      * leaves VoLTE off if that switch is off.
      * Off: clears the opt-in (back to "follow the carrier" if that is how it started) and
-     * restores the original "4G calling" switch.
+     * restores the original "4G calling" switch, except where the opt-in does nothing.
+     * On an IMS stack that ignores the opt-in, switching it on writes nothing and returns
+     * [BrokerResult.UNSUPPORTED].
      */
     fun setPersistentVoLTE(
         enabled: Boolean,
         repo: SettingsRepository,
     ): Future<BrokerResult> =
         submitWork {
+            if (enabled && optInHasNoEffect) return@submitWork BrokerResult.UNSUPPORTED
             try {
                 val identity = simIdentity()
                 if (enabled) {
@@ -953,13 +997,45 @@ class SubscriptionModer(
                     // The provisioning call only takes 0/1; "-1, follow the carrier" has to
                     // be written straight to the subscription database afterwards.
                     if (backup?.optIn == -1) writeSubscriptionProperty(COLUMN_VOIMS_OPT_IN, -1)
-                    backup?.let { writeSubscriptionProperty(COLUMN_ENHANCED_4G_MODE, it.enhanced4gMode) }
+                    // Where the opt-in does nothing, turning it off must not touch working VoLTE.
+                    if (!optInHasNoEffect) {
+                        backup?.let { writeSubscriptionProperty(COLUMN_ENHANCED_4G_MODE, it.enhanced4gMode) }
+                    }
                     repo.clearOptInBackup(identity)
                 }
                 check(isVoImsOptInEnabled == enabled) { "VoIMS opt-in did not change" }
                 BrokerResult.OK
             } catch (e: Throwable) {
                 Log.e(TAG, "setPersistentVoLTE($enabled) failed", e)
+                BrokerResult(false, "${e.javaClass.simpleName}: ${e.message}")
+            }.also { toastIfFailed(it) }
+        }
+
+    private val optInHasNoEffect: Boolean
+        get() = ImsStackDetector.get(context).persistentVoLteSupport == PersistentVoLteSupport.UNSUPPORTED
+
+    /** Whether [restoreOriginalOptIn] has a value to put back. Reads the ICCID over Binder. */
+    fun canRestoreOriginalOptIn(repo: SettingsRepository): Boolean =
+        simIdentityOrNull()?.let { optInToRestore(repo.loadOptInBackup(it)) } != null
+
+    /**
+     * Puts back the opt-in value this SIM had before this app first changed it, on the user's
+     * request, where the opt-in has no effect on calls.
+     *
+     * "4G calling" stays as it is: its original value may be off, which would also switch off
+     * the VoLTE our override gives. The backup stays too, for [restorePersistentVoLTE].
+     */
+    @RequiresApi(VERSION_CODES.S)
+    fun restoreOriginalOptIn(repo: SettingsRepository): Future<BrokerResult> =
+        submitWork {
+            try {
+                val original = optInToRestore(repo.loadOptInBackup(simIdentity())) ?: error("no original value saved for this SIM")
+                writeVoImsOptIn(false)
+                if (original == -1) writeSubscriptionProperty(COLUMN_VOIMS_OPT_IN, -1)
+                check(!isVoImsOptInEnabled) { "VoIMS opt-in did not change" }
+                BrokerResult.OK
+            } catch (e: Throwable) {
+                Log.e(TAG, "restoreOriginalOptIn failed", e)
                 BrokerResult(false, "${e.javaClass.simpleName}: ${e.message}")
             }.also { toastIfFailed(it) }
         }

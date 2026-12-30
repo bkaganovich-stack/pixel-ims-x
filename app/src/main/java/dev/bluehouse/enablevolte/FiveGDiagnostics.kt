@@ -7,7 +7,6 @@ import android.telephony.CellIdentityLte
 import android.telephony.CellIdentityNr
 import android.telephony.NetworkRegistrationInfo
 import android.telephony.TelephonyManager
-import android.telephony.ims.stub.ImsRegistrationImplBase
 import androidx.annotation.RequiresApi
 
 enum class CheckStatus { PASS, WARN, FAIL, UNKNOWN }
@@ -298,14 +297,7 @@ object FiveGDiagnostics {
         if (!registered) {
             return DiagnosticCheck(title, CheckStatus.WARN, context.getString(R.string.diag_ims_fail), DiagnosticFix.RESTART_IMS)
         }
-        val over =
-            when (moder.imsRegistrationTech) {
-                ImsRegistrationImplBase.REGISTRATION_TECH_NR -> "5G (VoNR)"
-                ImsRegistrationImplBase.REGISTRATION_TECH_LTE -> "LTE (VoLTE)"
-                ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN -> "Wi-Fi (VoWiFi)"
-                ImsRegistrationImplBase.REGISTRATION_TECH_CROSS_SIM -> "Backup calling"
-                else -> "?"
-            }
+        val over = imsTechName(moder.imsRegistrationTech) ?: "?"
         return DiagnosticCheck(title, CheckStatus.PASS, context.getString(R.string.diag_ims_ok, over))
     }
 }

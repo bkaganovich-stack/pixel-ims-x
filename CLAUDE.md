@@ -41,7 +41,7 @@ The release build runs R8 (`minifyEnabled`, `shrinkResources`) with `-dontobfusc
 Every release goes out through the release gate (see CI/CD). It runs forced bytecode verification on the signed APK on an emulator before publishing. The phone check in section 0 of `docs/plans/2026-12-04-2.2.0-device-checklist.md` still applies. 2.3.0 shipped a `VerifyError` at launch: `fuel-json` bundled `org.json:json`, R8 optimized against that copy, and Android loads its own `org.json`. Never let a dependency bundle a copy of a platform package.
 
 ### Testing
-JVM unit tests live in `app/src/test/` (27 suites, 223 tests) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset), the per-screen carrier config snapshot, the color mode choice, release tag parsing, the once-per-process hidden API grant, the crash report (which exits it shows, redaction of numbers and e-mail), clearing another card's overrides left on a slot, what the Quick Settings tiles show, whether the phone is in a call and when to look again, the Backup calling status and the golden set of keys applyAllSettings writes. Run them with `./gradlew testDebugUnitTest`.
+JVM unit tests live in `app/src/test/` (30 suites, 237 tests) and cover the pure logic: IMS extras, IMS stack detection, the IMS registration check, the satellite-SIM filter, the interface cache, the carrier-config echo guard, the IMS restart coalescer, Expert-mode input parsing, SIM binding, settings file import/export (files from 1.3.x on), write verification, the auto-apply failure notice and the IMS reset rate limit (interval gate, saved reset time, joining a queued reset), the per-screen carrier config snapshot, the color mode choice, release tag parsing, the once-per-process hidden API grant, the crash report (which exits it shows, redaction of numbers and e-mail), clearing another card's overrides left on a slot, what the Quick Settings tiles show, whether the phone is in a call and when to look again, the Backup calling status, what persistent VoLTE offers per IMS stack, the VoLTE status (config, IMS and voice over LTE apart), when a ready Shizuku restarts auto-apply and the golden set of keys applyAllSettings writes. Run them with `./gradlew testDebugUnitTest`.
 
 Telephony behaviour is still checked by hand on a device:
 - Installing the APK on a Tensor Pixel device
@@ -105,6 +105,9 @@ The app primarily modifies these `CarrierConfigManager` keys:
 ### Calls and Auto-apply
 Nothing the app does by itself may disturb a call. `CallState.kt` reads the call state (`ITelecomService.isInCall`, `ITelephony.getCallStateForSubscription` as a fallback, then emergency callback mode, which counts as a call); an unreadable state does not block. `AutoApplyWorker` checks it before each SIM and before each IMS reset, and in a call queues the unique work `auto-apply-after-call`. The SIM screen writes at once and only puts the IMS reset off. Any new path that resets IMS without a direct tap goes through the `mayReset` check.
 
+### Persistent VoLTE (VoIMS opt-in)
+The opt-in survives a reboot, but AOSP ImsStack (Pixel 11) ignores it and decides by `carrier_volte_available_bool`, which lives in our in-memory override. So on the Pixel 11 there is no VoLTE after a reboot until Shizuku starts and auto-apply runs. `PersistentVoLte.kt` holds what each stack supports: `setPersistentVoLTE(true)` returns `BrokerResult.UNSUPPORTED` there (never `OK` for a skipped write), and nothing clears an existing opt-in without the user asking. The firmware refuses `overrideConfig(persistent=true)` from non-system apps; don't try it again. See `docs/research/persistent-volte/`.
+
 ### Backup Calling Flag
 Since Android 15 the Pixel settings overwrite the per-SIM Backup calling flag with the state of "Automatic data switching" whenever a SIM page opens (two SIMs). `BackupCalling.kt` decides when to show the hint. The app never changes the data switching setting itself.
 
@@ -120,6 +123,8 @@ Each `SubscriptionModer.get*Value` call fetches the whole carrier config over Bi
 - Uses `SubscriptionInfo.uniqueName` extension: `"${displayName} (SIM ${simSlotIndex + 1})"`
 
 ### IMS Registration Check
+`VoLteStatus.kt` keeps three facts apart: VoLTE in the carrier config, IMS registration with its transport, and MMTEL voice over LTE (`ITelephony.isAvailable`). IMS registered over Wi-Fi does not mean VoLTE works.
+
 VoLTE status is verified via:
 1. `SubscriptionModer.isIMSRegistered`: Programmatic check using `ITelephony.isImsRegistered()`
 2. User can also check via dialer codes: `*#*#4636#*#*` → Phone information → IMS Service Status

@@ -152,6 +152,8 @@ Android's security architecture resets `CarrierConfig` overrides when the phone 
 1. **Turn on autostart in Shizuku-Next:**
    * In the Shizuku-Next settings, turn on **Start on boot** and background monitoring (**Watchdog**). After the phone restarts and connects to a network, the service starts by itself, and **Pixel IMS X** applies the modem configuration automatically.
 
+> **Pixel 11.** Until Shizuku has started and auto-apply has put the settings back, VoLTE does not work and calls go over 2G/3G, even if the VoLTE switch in the SIM settings is on. "Keep VoLTE on after reboot" does not help on this phone, so it cannot be turned on. Start on boot in Shizuku is a must here.
+
 ---
 
 ## 🛠 Troubleshooting (FAQ)

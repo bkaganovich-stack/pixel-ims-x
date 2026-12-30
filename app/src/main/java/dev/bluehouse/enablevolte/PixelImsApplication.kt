@@ -25,7 +25,7 @@ class PixelImsApplication : Application() {
                 return@OnBinderReceivedListener
             }
             BootLog.append(this, APP_TAG, "Shizuku binder received, queueing auto-apply")
-            AutoApplyWorker.enqueue(this)
+            AutoApplyWorker.enqueueWhenReady(this)
         }
 
     override fun onCreate() {
