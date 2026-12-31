@@ -121,5 +121,6 @@ AOSP ImsStack에서는 한 슬롯의 IMS를 약 1초 이내에 두 번 재시작
 
 | 모델                          | IMS 스택      | Shizuku를 늦게 시작     | 재부팅 후 SIM 2개       | 홈의 VoLTE 상태 | 비고 |
 | ----------------------------- | ------------- | ----------------------- | ----------------------- | --------------- | ---- |
-| Pixel 6 – 10 (모든 모델)      | Shannon       | ?                       | ?                       | ?               | **Keep VoLTE on after reboot**만 켠 상태에서 재부팅 후 VoLTE 통화도 확인하지 않음. |
+| Pixel 6 – 10 (기타)      | Shannon       | ?                       | ?                       | ?               | **Keep VoLTE on after reboot**만 켠 상태에서 재부팅 후 VoLTE 통화도 확인하지 않음. |
+| Pixel 10 Pro XL               | Shannon       | ?                       | SIM 1개: Shizuku 시작 약 12초 후 적용 | ? | `CP4A.261205.008.B3`, Android 17, 2026-12-31, SIM 1개(beeline RU). 2.4.3 위에 설치했으며, 업데이트 전후와 재부팅 후 `dumpsys carrier_config` 오버라이드가 동일함. 부팅 약 20초 후, Shizuku가 시작되고 설정이 적용되기 전에 IMS가 LTE로 등록되고 음성을 사용할 수 있었음. 이후 자동 적용이 IMS를 다시 시작했고 12초 만에 LTE로 다시 등록됨. 통화와 **Keep VoLTE on after reboot**가 켜져 있었는지는 확인하지 않음. |
 | Pixel 11 / 11 Pro / 11 Pro XL | AOSP ImsStack | 3초 이내 적용, 다음 재시도 43초 전 | 서로 4초 이내 (이전 31초) | 예, Wi-Fi 등록 및 미등록 상태 | Pixel 11 Pro XL, `CP4A.261205.008.B2`, Android 17, 2026-12-31, SIM 2개, 같은 코드의 테스트 빌드. 서명된 2.4.4를 그 위에 설치해도 `dumpsys carrier_config` 오버라이드가 동일함. MTS에서는 `carrier_volte_available_bool` 하나로 VoLTE 통화가 가능함. Shizuku 권한을 취소한 뒤 다시 허용하는 경우와 원래 opt-in 값 복원은 확인하지 않음. |
